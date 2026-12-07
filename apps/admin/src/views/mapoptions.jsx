@@ -52,6 +52,7 @@ class MapOptions extends Component {
         constrainResolutionMobile: config.constrainResolutionMobile || false,
         enableDownloadLink: config.enableDownloadLink || false,
         enableAppStateInHash: config.enableAppStateInHash,
+        replaceAppStateInHash: config.replaceAppStateInHash === true,
         confirmOnWindowClose: config.confirmOnWindowClose ?? true,
         altShiftDragRotate: config.altShiftDragRotate || true,
         onFocusOnly: config.onFocusOnly || false,
@@ -63,6 +64,7 @@ class MapOptions extends Component {
         pinchRotate: config.pinchRotate || true,
         pinchZoom: config.pinchZoom || true,
         mapselector: config.mapselector,
+        mapSelectorStyle: config.mapSelectorStyle || "button",
         mapcleaner: config.mapcleaner,
         mapresetter: config.mapresetter,
         showThemeToggler: config.showThemeToggler,
@@ -89,6 +91,9 @@ class MapOptions extends Component {
         defaultCookieNoticeMessage: config.defaultCookieNoticeMessage,
         defaultCookieNoticeUrl: config.defaultCookieNoticeUrl,
         crossOrigin: config.crossOrigin,
+        measurementMethod: config.measurementMethod || "planar",
+        measurementWfs: config.measurementWfs ?? false,
+        measurementWfsDeriveUrl: config.measurementWfsDeriveUrl ?? false,
         showCookieNotice:
           config.showCookieNotice !== undefined
             ? config.showCookieNotice
@@ -161,6 +166,7 @@ class MapOptions extends Component {
       constrainResolutionMobile: mapConfig.constrainResolutionMobile || false,
       enableDownloadLink: mapConfig.enableDownloadLink,
       enableAppStateInHash: mapConfig.enableAppStateInHash,
+      replaceAppStateInHash: mapConfig.replaceAppStateInHash === true,
       confirmOnWindowClose: mapConfig.confirmOnWindowClose ?? true,
       altShiftDragRotate: mapConfig.altShiftDragRotate,
       onFocusOnly: mapConfig.onFocusOnly,
@@ -174,6 +180,7 @@ class MapOptions extends Component {
       zoomDelta: mapConfig.zoomDelta || "",
       zoomDuration: mapConfig.zoomDuration || "",
       mapselector: mapConfig.mapselector,
+      mapSelectorStyle: mapConfig.mapSelectorStyle || "button",
       mapcleaner: mapConfig.mapcleaner,
       mapresetter: mapConfig.mapresetter,
       showThemeToggler: mapConfig.showThemeToggler,
@@ -202,6 +209,10 @@ class MapOptions extends Component {
         ? mapConfig.defaultCookieNoticeUrl
         : "https://pts.se/sv/bransch/regler/lagar/lag-om-elektronisk-kommunikation/kakor-cookies/",
       crossOrigin: mapConfig.crossOrigin ? mapConfig.crossOrigin : "anonymous",
+      measurementMethod:
+        mapConfig.measurementMethod === "sphere" ? "sphere" : "planar",
+      measurementWfs: mapConfig.measurementWfs ?? false,
+      measurementWfsDeriveUrl: mapConfig.measurementWfsDeriveUrl ?? false,
       showCookieNotice:
         mapConfig.showCookieNotice !== undefined
           ? mapConfig.showCookieNotice
@@ -218,8 +229,15 @@ class MapOptions extends Component {
   }
 
   getValue(fieldName) {
-    var input = this.refs["input_" + fieldName],
-      value = input ? input.value : "";
+    var input = this.refs["input_" + fieldName];
+
+    // Some fields (e.g. mapSelectorStyle) are only rendered when a parent
+    // option is enabled. Fall back to state so save() does not throw.
+    if (!input) {
+      return this.state[fieldName] !== undefined ? this.state[fieldName] : "";
+    }
+
+    var value = input.value;
 
     if (input.type === "checkbox") {
       value = input.checked;
@@ -368,6 +386,7 @@ class MapOptions extends Component {
       case "constrainResolutionMobile":
       case "enableDownloadLink":
       case "enableAppStateInHash":
+      case "replaceAppStateInHash":
       case "confirmOnWindowClose":
       case "altShiftDragRotate":
       case "onFocusOnly":
@@ -378,6 +397,8 @@ class MapOptions extends Component {
       case "dragPan":
       case "pinchRotate":
       case "pinchZoom":
+      case "measurementWfs":
+      case "measurementWfsDeriveUrl":
       case "mapselector":
       case "mapcleaner":
       case "mapresetter":
@@ -441,6 +462,7 @@ class MapOptions extends Component {
         );
         config.enableDownloadLink = this.getValue("enableDownloadLink");
         config.enableAppStateInHash = this.getValue("enableAppStateInHash");
+        config.replaceAppStateInHash = this.getValue("replaceAppStateInHash");
         config.confirmOnWindowClose = this.getValue("confirmOnWindowClose");
         config.altShiftDragRotate = this.getValue("altShiftDragRotate");
         config.onFocusOnly = this.getValue("onFocusOnly");
@@ -454,6 +476,7 @@ class MapOptions extends Component {
         config.zoomDelta = this.getValue("zoomDelta");
         config.zoomDuration = this.getValue("zoomDuration");
         config.mapselector = this.getValue("mapselector");
+        config.mapSelectorStyle = this.getValue("mapSelectorStyle");
         config.mapcleaner = this.getValue("mapcleaner");
         config.mapresetter = this.getValue("mapresetter");
         config.showThemeToggler = this.getValue("showThemeToggler");
@@ -480,6 +503,12 @@ class MapOptions extends Component {
         );
         config.defaultCookieNoticeUrl = this.getValue("defaultCookieNoticeUrl");
         config.crossOrigin = this.getValue("crossOrigin");
+        config.measurementMethod =
+          this.getValue("measurementMethod") || "planar";
+        config.measurementWfs = this.getValue("measurementWfs");
+        config.measurementWfsDeriveUrl = this.getValue(
+          "measurementWfsDeriveUrl"
+        );
         config.showCookieNotice = this.getValue("showCookieNotice");
         config.showCookieNoticeButton = this.getValue("showCookieNoticeButton");
         config.cookieUse3dPart = this.getValue("cookieUse3dPart");
@@ -878,6 +907,30 @@ class MapOptions extends Component {
                 />
               </label>
             </div>
+            <div style={{ marginLeft: 24 }}>
+              <input
+                id="input_replaceAppStateInHash"
+                type="checkbox"
+                ref="input_replaceAppStateInHash"
+                disabled={!this.state.enableAppStateInHash}
+                onChange={(e) => {
+                  this.setState({ replaceAppStateInHash: e.target.checked });
+                }}
+                checked={this.state.replaceAppStateInHash}
+              />
+              &nbsp;
+              <label
+                className="long-label"
+                htmlFor="input_replaceAppStateInHash"
+              >
+                Uppdatera hash utan att lägga till webbläsarhistorik{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Om aktivt så uppdateras adressen i webbläsaren utan att varje ändring läggs till i historiken. Bakåtknappen går då tillbaka till föregående sida, till exempel den sida användaren kom ifrån. Annars backar den genom panoreringar, lagerväxlingar och öppnade verktyg. Kräver att liveuppdatering av hashparametrar är på."
+                />
+              </label>
+            </div>
             <div>
               <input
                 id="input_confirmOnWindowClose"
@@ -1134,6 +1187,27 @@ class MapOptions extends Component {
             </div>
             <div>
               <label>
+                Alternativtext för logotyp{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="En text beskrivning som ger bildinformation vid skärmläsare eller om bilden saknas."
+                />
+              </label>
+              <input
+                type="text"
+                ref="input_logoAltText"
+                value={this.state.logoAltText}
+                className={this.getValidationClass("logoAltText")}
+                onChange={(e) => {
+                  this.setState({ logoAltText: e.target.value }, () =>
+                    this.validateField("logoAltText")
+                  );
+                }}
+              />
+            </div>
+            <div>
+              <label>
                 Legend options{" "}
                 <a
                   href="http://docs.geoserver.org/stable/en/user/services/wms/get_legend_graphic/index.html#controlling-legend-appearance-with-legend-options"
@@ -1282,6 +1356,77 @@ class MapOptions extends Component {
                 }}
               />
             </div>
+            <div>
+              <label>
+                Mätmetod{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Plan (kartesisk) mäter i kartans koordinatsystem och stämmer med t.ex. QGIS för projicerade CRS. Sfärisk (ol/sphere) använder geodetiska beräkningar. Standard är plan om värdet saknas."
+                />
+              </label>
+              <select
+                id="input_measurementMethod"
+                ref="input_measurementMethod"
+                value={this.state.measurementMethod || "planar"}
+                onChange={(e) => {
+                  this.setState({ measurementMethod: e.target.value });
+                }}
+                className="control-fixed-width"
+              >
+                <option value="planar">Plan (kartesisk)</option>
+                <option value="sphere">Sfärisk (ol/sphere)</option>
+              </select>
+            </div>
+            <div>
+              <input
+                id="input_measurementWfs"
+                type="checkbox"
+                ref="input_measurementWfs"
+                onChange={(e) => {
+                  this.setState({
+                    measurementWfs: e.target.checked,
+                  });
+                }}
+                checked={this.state.measurementWfs}
+              />
+              &nbsp;
+              <label className="long-label" htmlFor="input_measurementWfs">
+                Hämta full geometri via WFS vid 'Välj på kartan'
+                (GeoServer-lager med sök-URL, experimentell funktion){" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Om aktivt hämtas hela geometrin via underlagrets sök-URL när man väljer på kartan i Mät eller Skiss. Gäller GeoServer-lager. Om WFS misslyckas används geometrin från GetFeatureInfo. (experimentell funktion)"
+                />
+              </label>
+            </div>
+            <div style={{ marginLeft: 24 }}>
+              <input
+                id="input_measurementWfsDeriveUrl"
+                type="checkbox"
+                ref="input_measurementWfsDeriveUrl"
+                disabled={!this.state.measurementWfs}
+                onChange={(e) => {
+                  this.setState({
+                    measurementWfsDeriveUrl: e.target.checked,
+                  });
+                }}
+                checked={this.state.measurementWfsDeriveUrl}
+              />
+              &nbsp;
+              <label
+                className="long-label"
+                htmlFor="input_measurementWfsDeriveUrl"
+              >
+                Även utan sök-URL, byt /wms mot /wfs (experimentell funktion){" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Används bara när alternativet ovan är på. Lager utan sök-URL försöker med WMS-adressen där /wms byts mot /wfs. Om WFS misslyckas används geometrin från GetFeatureInfo. (experimentell funktion)"
+                />
+              </label>
+            </div>
             <div className="separator">Extra kontroller i kartan</div>
             <div>
               <input
@@ -1299,9 +1444,33 @@ class MapOptions extends Component {
                 <i
                   className="fa fa-question-circle"
                   data-toggle="tooltip"
-                  title="Om aktiv kommer en väljare med andra tillgängliga kartor att visas för användaren"
+                  title="Om aktiv kommer en väljare med andra tillgängliga kartor att visas för användaren (förutsatt att det finns fler än en karta)"
                 />
               </label>
+              {this.state.mapselector && (
+                <div style={{ marginLeft: 24, marginTop: 4 }}>
+                  <select
+                    id="input_mapSelectorStyle"
+                    ref="input_mapSelectorStyle"
+                    value={this.state.mapSelectorStyle}
+                    onChange={(e) => {
+                      this.setState({ mapSelectorStyle: e.target.value });
+                    }}
+                    style={{ width: 200 }}
+                  >
+                    <option value="button">Visa som knapp</option>
+                    <option value="dropdown">
+                      Visa som rullista i sidhuvudet (endast desktop)
+                    </option>
+                  </select>
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="Rullistan visas endast på desktop. På mobila enheter visas knappen istället."
+                    style={{ marginLeft: 4 }}
+                  />
+                </div>
+              )}
             </div>
             <div>
               <input

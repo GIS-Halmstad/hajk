@@ -7,6 +7,12 @@ import ad from "./activedirectory.service.js";
 import asyncFilter from "../utils/asyncFilter.js";
 import getAnalyticsOptionsFromDotEnv from "../utils/getAnalyticsOptionsFromDotEnv.js";
 import { AccessError } from "../utils/AccessError.js";
+import { ConfigParseError } from "../utils/ConfigParseError.js";
+import {
+  assertSafeSegment,
+  resolvePathUnder,
+  validateMapName,
+} from "../utils/safePath.js";
 
 const logger = log4js.getLogger("service.config.v2");
 
@@ -21,7 +27,7 @@ class ConfigServiceV2 {
     // We should also implement an update-store method, perhaps
     // have a global bus (using EventEmitter?), so we can trigger
     // re-reads from FS into our in-memory store.
-    logger.trace("Initiating ConfigService V2");
+    logger.debug("Initiating ConfigService V2");
     // Prepare the XML parser
     this.xmlParser = new XMLParser();
   }
@@ -39,9 +45,23 @@ class ConfigServiceV2 {
    */
   async getMapConfig(map, user, washContent = true) {
     try {
-      const pathToFile = path.join(process.cwd(), "App_Data", `${map}.json`);
+      const safeMap = validateMapName(map);
+      const pathToFile = resolvePathUnder(
+        path.join(process.cwd(), "App_Data"),
+        `${safeMap}.json`
+      );
       const text = await fs.promises.readFile(pathToFile, "utf-8");
-      const json = await JSON.parse(text);
+
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (parseError) {
+        throw new ConfigParseError(
+          `Failed to parse map configuration "${safeMap}.json": ${parseError.message}`,
+          safeMap,
+          { cause: parseError }
+        );
+      }
 
       // Ensure that we print the correct API version to output
       json.version = 2.1;
@@ -56,7 +76,7 @@ class ConfigServiceV2 {
       }
 
       if (washContent === false) {
-        logger.trace(
+        logger.debug(
           "[getMapConfig] invoked with 'washContent=false' for user %s. Returning the entire %s map config.",
           user,
           map
@@ -66,14 +86,14 @@ class ConfigServiceV2 {
 
       // If we haven't enabled AD restrictions, just return the entire map config
       if (process.env.AD_LOOKUP_ACTIVE !== "true") {
-        logger.trace(
+        logger.debug(
           "[getMapConfig] AD auth disabled. Getting the entire %s map config.",
           map
         );
         return json;
       }
 
-      logger.trace(
+      logger.debug(
         "[getMapConfig] Attempting to get %s for user %s",
         map,
         user
@@ -97,7 +117,7 @@ class ConfigServiceV2 {
       ).options?.visibleForGroups;
 
       if (Array.isArray(visibleForGroups) && visibleForGroups.length > 0) {
-        logger.trace(
+        logger.debug(
           "[getMapConfig] Access to %s is allowed only for the following groups: %o. \nChecking if %s is member in any of them…",
           map,
           visibleForGroups,
@@ -107,7 +127,7 @@ class ConfigServiceV2 {
         for (const group of visibleForGroups) {
           const isMember = await ad.isUserMemberOf(user, group);
 
-          logger.trace(
+          logger.debug(
             "[getMapConfig] Is %s? member of %s? %o ",
             user,
             group,
@@ -203,6 +223,13 @@ class ConfigServiceV2 {
       }
     }
 
+    // Grab layers from AttributeEditor
+    const attributeEditorOptions = mapConfig.tools.find(
+      (t) => t.type === "AttributeEditor"
+    )?.options;
+    const attributeEditorLayerIds =
+      attributeEditorOptions?.activeServices?.map((as) => as.id) || [];
+
     // Ensure that the WFST layer that is used by the Collector plugin is added too.
     // This one differs a bit from the previous washes as there is no need to map
     // an Array: the `serviceId` is just a string as Collector only supports one
@@ -217,6 +244,7 @@ class ConfigServiceV2 {
       ...layerIds,
       ...searchLayerIds,
       ...editLayerIds,
+      ...attributeEditorLayerIds,
       ...(collectorToolsServiceId ? [collectorToolsServiceId] : []), // Conditional spread to avoid undefined inside the Set
     ]);
 
@@ -262,7 +290,7 @@ class ConfigServiceV2 {
    * @memberof ConfigServiceV2
    */
   async getMapWithLayers(map, user, washContent = true) {
-    logger.trace(
+    logger.debug(
       "[getMapWithLayers] invoked with 'washContent=%s' for user %s. Grabbing '%s' map config and all layers.",
       washContent,
       user,
@@ -299,7 +327,16 @@ class ConfigServiceV2 {
       // some user details to the client.
       let userDetails = undefined;
       if (user !== undefined && process.env.AD_EXPOSE_USER_OBJECT === "true") {
-        userDetails = await ad.findUser(user);
+        if (
+          process.env.AD_USE_GROUPS_FROM_HEADER === "true" &&
+          ad.getUserDetails
+        ) {
+          // This is the Header based approach which has support for user, group and email.
+          userDetails = await ad.getUserDetails(user);
+        } else {
+          // This is the default behavior with the ldap approach.
+          userDetails = await ad.findUser(user);
+        }
       }
 
       return { mapConfig, layersConfig, userSpecificMaps, userDetails };
@@ -320,14 +357,14 @@ class ConfigServiceV2 {
   async filterByGroupVisibility(visibleForGroups, user, identifier) {
     if (!Array.isArray(visibleForGroups) || visibleForGroups.length === 0) {
       // If no restrictions are set, allow access
-      logger.trace(
+      logger.debug(
         "[filterByGroupVisibility] Access to %s unrestricted",
         identifier
       );
       return true;
     } else {
       // There are tools restrictions.
-      logger.trace(
+      logger.debug(
         "[filterByGroupVisibility] Only the following groups have access to %s: %o",
         identifier,
         visibleForGroups
@@ -339,7 +376,7 @@ class ConfigServiceV2 {
 
         // If membership found, return true - no need to keep looping
         if (isMember === true) {
-          logger.trace(
+          logger.debug(
             "[filterByGroupVisibility] Access to %s gained for user %o",
             identifier,
             user
@@ -410,7 +447,7 @@ class ConfigServiceV2 {
       return groups;
     };
 
-    logger.trace("[washMapConfig] Washing map config for %s", user);
+    logger.debug("[washMapConfig] Washing map config for %s", user);
 
     // Part 1: Remove those tools that user lacks access to
     mapConfig.tools = await asyncFilter(
@@ -516,9 +553,32 @@ class ConfigServiceV2 {
       mapConfig.tools[editIndexInTools].options.activeServices = activeServices;
     }
 
-    // Part 5: Wash FME-server products
+    // Part 5: Wash AttributeEditor services
+    const attributeEditorIndexInTools = mapConfig.tools.findIndex(
+      (t) => t.type === "AttributeEditor"
+    );
+
+    if (attributeEditorIndexInTools !== -1) {
+      let { activeServices } =
+        mapConfig.tools[attributeEditorIndexInTools].options;
+      if (Array.isArray(activeServices)) {
+        activeServices = await asyncFilter(
+          activeServices,
+          async (service) =>
+            await this.filterByGroupVisibility(
+              service.visibleForGroups,
+              user,
+              `AttributeEditor service "${service.id}"`
+            )
+        );
+        mapConfig.tools[attributeEditorIndexInTools].options.activeServices =
+          activeServices;
+      }
+    }
+
+    // Part 6: Wash FME-server products
     const fmeServerIndexInTools = mapConfig.tools.findIndex(
-      (t) => t.type === "fmeServer"
+      (t) => t.type?.toLowerCase() === "fmeserver"
     );
 
     if (fmeServerIndexInTools !== -1) {
@@ -544,11 +604,21 @@ class ConfigServiceV2 {
   }
 
   async getLayersStore(user, washContent = true) {
-    logger.trace("[getLayersStore] for user %o", user);
+    logger.debug("[getLayersStore] for user %o", user);
     try {
       const pathToFile = path.join(process.cwd(), "App_Data", `layers.json`);
       const text = await fs.promises.readFile(pathToFile, "utf-8");
-      const json = await JSON.parse(text);
+
+      let json;
+      try {
+        json = JSON.parse(text);
+      } catch (parseError) {
+        throw new ConfigParseError(
+          `Failed to parse layers configuration "layers.json": ${parseError.message}`,
+          "layers",
+          { cause: parseError }
+        );
+      }
 
       if (text.error) throw text.error;
       if (json.error) throw json.error;
@@ -562,7 +632,7 @@ class ConfigServiceV2 {
       // exist in the store.
 
       if (washContent === false) {
-        logger.trace(
+        logger.debug(
           "[getLayersStore] invoked with 'washContent=false'. Returning the entire contents of layers store."
         );
         return json;
@@ -570,7 +640,7 @@ class ConfigServiceV2 {
 
       // If we haven't enabled AD restrictions, just return the entire layers store
       if (process.env.AD_LOOKUP_ACTIVE !== "true") {
-        logger.trace(
+        logger.debug(
           "[getLayersStore] AD auth disabled. Returning the entire contents of layers store."
         );
         return json;
@@ -635,7 +705,7 @@ class ConfigServiceV2 {
 
       // Next, prepare the URL that we will fetch in order to GetCapabilities.
       // This differs a little, depending on if it's WMS or WFS.
-      let params = {};
+      let params;
       switch (type) {
         case "wms":
           params = {
@@ -660,9 +730,7 @@ class ConfigServiceV2 {
       // A slight delay - too many requests to the same server can cause a block
       await delay(100);
 
-      let response,
-        text,
-        json = "";
+      let response, text, json;
       try {
         // Go fetch
         response = await fetch(getCapabilitiesUrl);
@@ -979,7 +1047,7 @@ class ConfigServiceV2 {
    * @memberof ConfigService
    */
   async getAvailableMaps() {
-    logger.trace("[getAvailableMaps] invoked");
+    logger.debug("[getAvailableMaps] invoked");
     try {
       const dir = path.join(process.cwd(), "App_Data");
       // List dir contents, the second parameter will ensure we get Dirent objects
@@ -1005,7 +1073,7 @@ class ConfigServiceV2 {
   }
 
   async getUserSpecificMaps(user) {
-    logger.trace("[getUserSpecificMaps] for %o", user);
+    logger.debug("[getUserSpecificMaps] for %o", user);
     try {
       // Prepare our return array
       const output = [];
@@ -1058,19 +1126,27 @@ class ConfigServiceV2 {
    */
   async duplicateMap(src, dest) {
     try {
+      const appDataRoot = path.join(process.cwd(), "App_Data");
       let srcPath = null;
 
-      if (src.endsWith(".template")) {
+      if (typeof src === "string" && src.endsWith(".template")) {
         // If src ends with ".template", don't add the .json file extension,
         // and look inside /templates directory.
-        srcPath = path.join(process.cwd(), "App_Data", "templates", src);
+        validateMapName(src.slice(0, -".template".length));
+        srcPath = resolvePathUnder(
+          path.join(appDataRoot, "templates"),
+          assertSafeSegment(src)
+        );
       } else {
         // Else it's a regular JSON file, add the extension and look in App_Data only
-        srcPath = path.join(process.cwd(), "App_Data", src + ".json");
+        srcPath = resolvePathUnder(appDataRoot, `${validateMapName(src)}.json`);
       }
 
       // Destination will always need the extension added
-      const destPath = path.join(process.cwd(), "App_Data", dest + ".json");
+      const destPath = resolvePathUnder(
+        appDataRoot,
+        `${validateMapName(dest)}.json`
+      );
 
       // Copy!
       await fs.promises.copyFile(srcPath, destPath);
@@ -1102,7 +1178,10 @@ class ConfigServiceV2 {
   async deleteMap(name) {
     try {
       // Prepare path
-      const filePath = path.join(process.cwd(), "App_Data", name + ".json");
+      const filePath = resolvePathUnder(
+        path.join(process.cwd(), "App_Data"),
+        `${validateMapName(name)}.json`
+      );
       await fs.promises.unlink(filePath);
       return {};
     } catch (error) {

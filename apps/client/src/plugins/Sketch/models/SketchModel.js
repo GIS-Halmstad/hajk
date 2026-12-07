@@ -1,6 +1,6 @@
 import { ACTIVITIES, MAX_REMOVED_FEATURES } from "../constants";
 import LocalStorageHelper from "../../../utils/LocalStorageHelper";
-import { Circle, Fill, Stroke, Style } from "ol/style";
+import { Circle, Fill, Stroke } from "ol/style";
 import GeoJSON from "ol/format/GeoJSON";
 import { Circle as CircleGeometry, Point } from "ol/geom";
 import { Feature } from "ol";
@@ -218,18 +218,6 @@ class SketchModel {
     });
   };
 
-  #createHighlightStyle = () => {
-    return new Style({
-      stroke: new Stroke({
-        color: "rgba(255, 0, 0, 1)",
-        width: 3,
-      }),
-      fill: new Fill({
-        color: "rgba(255, 0, 0, 0.1)",
-      }),
-    });
-  };
-
   // Accepts a feature with a Circle-geometry and updates the feature-geometry
   // to a Point-geometry along with an additional property ("CIRCLE_RADIUS") that can
   // be used to construct a "real" Circle-geometry when the feature is to be added to
@@ -268,6 +256,41 @@ class SketchModel {
   // Returns the feature-style in a form that fits the feature-style-editor
   getFeatureStyle = (feature) => {
     try {
+      // Check if feature has a style function (from AttributeEditor) - return default style
+      const featureStyle = feature?.getStyle?.();
+      if (typeof featureStyle === "function") {
+        return {
+          strokeColor: { r: 0, g: 0, b: 0, a: 1 },
+          lineDash: null,
+          strokeWidth: 2,
+          strokeType: "solid",
+          radius: 5,
+          fillColor: { r: 255, g: 255, b: 255, a: 0.5 },
+          textForegroundColor: "#FFFFFF",
+          textBackgroundColor: "#000000",
+          textSize: 14,
+        };
+      }
+
+      const styleObj = Array.isArray(featureStyle)
+        ? featureStyle[0]
+        : featureStyle;
+
+      // If the feature doesn't have a valid OL style, return a default style
+      if (!styleObj || typeof styleObj.getFill !== "function") {
+        return {
+          strokeColor: { r: 0, g: 0, b: 0, a: 1 },
+          lineDash: null,
+          strokeWidth: 2,
+          strokeType: "solid",
+          radius: 5,
+          fillColor: { r: 255, g: 255, b: 255, a: 0.5 },
+          textForegroundColor: "#FFFFFF",
+          textBackgroundColor: "#000000",
+          textSize: 14,
+        };
+      }
+
       // We're gonna need the base-style of the feature
       const featureBaseStyle = this.#drawModel.extractFeatureStyleInfo(feature);
       // Then we'll extract the text-settings. (These might be undefined, and
@@ -298,12 +321,23 @@ class SketchModel {
   // Applies the supplied style on the supplied feature.
   setFeatureStyle = (feature, styleSettings) => {
     try {
+      // Check if feature has a style function (from AttributeEditor) - if so, don't modify it
+      const rawStyle = feature.getStyle();
+      if (typeof rawStyle === "function") {
+        return;
+      }
+
       // First we'll have to get the base-style. (If we're dealing
       // with an arrow-feature, the base-style is the first element of the array
       // returned from the getStyle-method).
-      const featureStyle = Array.isArray(feature.getStyle())
-        ? feature.getStyle()[0]
-        : feature.getStyle();
+      const featureStyle = Array.isArray(rawStyle) ? rawStyle[0] : rawStyle;
+
+      // Check if featureStyle is a valid OpenLayers Style object
+      // If not, we cannot apply the style (the feature might not have a proper OL style yet)
+      if (!featureStyle || typeof featureStyle.getFill !== "function") {
+        return;
+      }
+
       // Then we'll get the stroke and text-style
       const fillStyle = featureStyle.getFill();
       const strokeStyle = featureStyle.getStroke();
@@ -482,23 +516,6 @@ class SketchModel {
     }
     // Otherwise we'll return the result of a lowercase-compare.
     return s1.toLowerCase() === s2.toLowerCase();
-  };
-
-  // Creates a new feature with the same geometry as the supplied one. The new
-  // feature can be used an an highlight, to show where the supplied feature is.
-  createHighlightFeature = (feature) => {
-    // If no feature (or a feature with no get-geometry) is supplied, we abort.
-    if (feature && feature.getGeometry()) {
-      // Otherwise we create a new feature...
-      const highlightFeature = new Feature({
-        geometry: feature.getGeometry().clone(),
-      });
-      // ...set an id and a highlight-style...
-      highlightFeature.setId(this.generateRandomString());
-      highlightFeature.setStyle(this.#createHighlightStyle());
-      // Finally we return the feature so that we can add it to the map etc.
-      return highlightFeature;
-    }
   };
 
   // Returns wether helper-snacks should be shown or not

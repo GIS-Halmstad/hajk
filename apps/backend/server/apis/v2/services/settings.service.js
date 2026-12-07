@@ -1,6 +1,11 @@
 import fs from "fs";
 import path from "path";
 import ConfigService from "./config.service.js";
+import {
+  InvalidPathError,
+  resolvePathUnder,
+  validateMapName,
+} from "../utils/safePath.js";
 
 class SettingsService {
   /**
@@ -40,7 +45,12 @@ class SettingsService {
   }
 
   getFullPathToFile(file) {
-    return path.join(process.cwd(), "App_Data", file);
+    // Only allow plain JSON file names directly inside App_Data, e.g. "map_1.json"
+    if (typeof file !== "string" || !file.endsWith(".json")) {
+      throw new InvalidPathError("Invalid file name.");
+    }
+    validateMapName(file.slice(0, -".json".length));
+    return resolvePathUnder(path.join(process.cwd(), "App_Data"), file);
   }
 
   async readFileAsJson(file) {
@@ -56,6 +66,19 @@ class SettingsService {
 
   async createOrUpdateLayer(type, newLayer) {
     try {
+      // Sanity check on the incoming body. Express's JSON body parser only runs
+      // when the request looks like it has a body (a Content-Length or
+      // Transfer-Encoding header). If a reverse proxy forwards the request
+      // without either header, the parser is silently skipped and req.body ends
+      // up undefined. Without this guard the code below would throw a cryptic
+      // "Cannot read properties of undefined (reading 'id')", which surfaces as
+      // a bare 500 with no stack and nothing in the logs.
+      if (newLayer === undefined || typeof newLayer !== "object") {
+        throw new Error(
+          "Request body was empty or not parsed as JSON. Ensure the request reaches the server with the 'application/json' Content-Type and a Content-Length (or Transfer-Encoding) header."
+        );
+      }
+
       // Will hold HTTP status (201 for created, 200 for updated layers),
       // see https://www.w3.org/Protocols/rfc2616/rfc2616-sec9.html#sec9.6
       let status = null;
@@ -90,7 +113,6 @@ class SettingsService {
         //
         // IMPORTANT: Ignore the warning saying that "await has no effect on this type of expression".
         // It does, as without it, we return a pending Promise, instead of its resolved value.
-        // eslint-disable-next-line
         newLayer.id = await this.generateId();
         layersTypeWithChanges = layersType; // No need to clean up existing data, just use as is
         status = 201;
@@ -196,6 +218,24 @@ class SettingsService {
       return group;
     };
 
+    const removeLayerIdFromLayerComparer = (layerComparerOptions) => {
+      // Remove the layerId from the chosenLayers array
+      if (Array.isArray(layerComparerOptions.chosenLayers)) {
+        const initialLength = layerComparerOptions.chosenLayers.length;
+        layerComparerOptions.chosenLayers =
+          layerComparerOptions.chosenLayers.filter(
+            (layer) => layer.id !== layerId
+          );
+
+        // If any layers were removed, mark as modified
+        if (layerComparerOptions.chosenLayers.length !== initialLength) {
+          modified = true;
+        }
+      }
+
+      return layerComparerOptions;
+    };
+
     // Helper function, used to remove references to a layer from Search tool's options
     const removeLayerIdFromSearchSources = (searchSources) => {
       const index = searchSources.findIndex((l) => l === layerId);
@@ -249,6 +289,17 @@ class SettingsService {
       searchOptions.selectedSources = removeLayerIdFromSearchSources(
         searchOptions.selectedSources
       );
+    }
+
+    // LayerComparer processing
+    const layerComparerToolIndex = json.tools.findIndex(
+      (t) => t.type === "layercomparer"
+    );
+    const layerComparerOptions = json.tools[layerComparerToolIndex]?.options;
+
+    if (layerComparerOptions) {
+      json.tools[layerComparerToolIndex].options =
+        removeLayerIdFromLayerComparer(layerComparerOptions);
     }
 
     // If any of the above resulted in modified file, write the changes.
@@ -329,7 +380,7 @@ class SettingsService {
    * @param {string} mapFile
    * @param {string} toolName
    * @param {object | object[]} incomingOptions
-   * @returns {object} mapConfig
+   * @returns {object} { status, created } where status is 201 (tool added) or 204 (tool updated)
    */
   async updateMapTool(mapFile, toolName, incomingOptions) {
     try {
@@ -373,7 +424,8 @@ class SettingsService {
 
       // Send HTTP 201 status code if we created the entry,
       // or 204 if we've updated an existing one.
-      return i === -1 ? 201 : 204;
+      const created = i === -1;
+      return { status: created ? 201 : 204, created };
     } catch (error) {
       return { error };
     }

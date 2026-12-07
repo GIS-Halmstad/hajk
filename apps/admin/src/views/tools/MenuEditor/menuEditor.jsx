@@ -86,6 +86,8 @@ class ToolOptions extends Component {
     draggingEnabled: false,
     searchImplemented: true,
     enablePrint: true,
+    consolidateDocumentLoading: false,
+    directPrint: false,
     pdfLinks: [{ name: "", link: "" }],
     closePanelOnMapLinkOpen: false,
     displayLoadingOnMapLinkOpen: false,
@@ -113,19 +115,22 @@ class ToolOptions extends Component {
     this.type = "documenthandler";
     this.mapSettingsModel = props.model;
     this.menuEditorModel = this.getMenuEditorModel();
-    this.menuEditorModel.listAllAvailableDocuments(this.state.folder).then((list) => {
-      this.setState({
-        availableDocuments: list,
-      })
-    });
-    
-    this.useDocumentFolders = this.menuEditorModel.config.use_document_folders ?? false;
+    this.menuEditorModel
+      .listAllAvailableDocuments(this.state.folder)
+      .then((list) => {
+        this.setState({
+          availableDocuments: list,
+        });
+      });
+
+    this.useDocumentFolders =
+      this.menuEditorModel.config.use_document_folders ?? false;
 
     if (this.useDocumentFolders) {
       this.menuEditorModel.loadFolders().then((list) => {
         this.setState({
           folders: list,
-        })
+        });
       });
     }
   }
@@ -143,17 +148,18 @@ class ToolOptions extends Component {
               this.updateTreeValidation(this.state.tree);
               // I hate myself... This should be avoided at all costs!!!
               this.forceUpdate();
-            }
+            },
           );
         });
     });
   };
 
   handleColorChange = (target, color) => {
+    const value = typeof color === "string" ? color.trim() : color;
     this.setState((prevState) => ({
       defaultDocumentColorSettings: {
         ...prevState.defaultDocumentColorSettings,
-        [target]: color,
+        [target]: value,
       },
     }));
   };
@@ -195,6 +201,9 @@ class ToolOptions extends Component {
         draggingEnabled: tool.options.draggingEnabled || false,
         searchImplemented: tool.options.searchImplemented,
         enablePrint: tool.options.enablePrint,
+        consolidateDocumentLoading:
+          tool.options.consolidateDocumentLoading || false,
+        directPrint: tool.options.directPrint || false,
         pdfLinks: tool.options.pdfLinks || [{ name: "", link: "" }],
         closePanelOnMapLinkOpen: tool.options.closePanelOnMapLinkOpen,
         displayLoadingOnMapLinkOpen:
@@ -268,7 +277,7 @@ class ToolOptions extends Component {
   saveFromMenuEditor() {
     this.menuConfig = this.menuEditorModel.exportTreeAsMenuJson(
       this.state.tree,
-      this.menuConfig
+      this.menuConfig,
     );
     this.setState({ menuConfig: this.menuConfig }, () => {
       this.save();
@@ -290,6 +299,8 @@ class ToolOptions extends Component {
         height: this.state.height,
         searchImplemented: this.state.searchImplemented,
         enablePrint: this.state.enablePrint,
+        consolidateDocumentLoading: this.state.consolidateDocumentLoading,
+        directPrint: this.state.directPrint,
         pdfLinks: this.state.pdfLinks,
         closePanelOnMapLinkOpen: this.state.closePanelOnMapLinkOpen,
         displayLoadingOnMapLinkOpen: this.state.displayLoadingOnMapLinkOpen,
@@ -315,7 +326,7 @@ class ToolOptions extends Component {
             alert: true,
             alertMessage: "Uppdateringen lyckades",
           });
-        }
+        },
       );
     }
     if (!this.state.active) {
@@ -439,7 +450,7 @@ class ToolOptions extends Component {
   addHeaderRowToTreeStructure = (treeData) => {
     treeData.unshift({
       title: this.getHeader(
-        this.menuEditorModel.canSave(this.getTreeWithoutHeader(treeData))
+        this.menuEditorModel.canSave(this.getTreeWithoutHeader(treeData)),
       ),
       disabled: true,
       children: [],
@@ -508,7 +519,7 @@ class ToolOptions extends Component {
     treeNode.title = this.getRowTitleComponent(
       treeNode.menuItem,
       treeNode.children,
-      treeNode.key
+      treeNode.key,
     );
   };
 
@@ -567,21 +578,21 @@ class ToolOptions extends Component {
             newTree,
             foundDragNode,
             foundDropNode,
-            info
+            info,
           );
         } else {
           this.menuEditorModel.addToGap(
             newTree,
             foundDragNode,
             foundDropNode,
-            info
+            info,
           );
         }
       } else {
         this.menuEditorModel.addToDropNode(
           newTree,
           foundDragNode,
-          foundDropNode
+          foundDropNode,
         );
       }
 
@@ -599,7 +610,7 @@ class ToolOptions extends Component {
   saveNewTree = (newTree) => {
     this.updateTreeValidation(newTree);
     newTree[0].title = this.getHeader(
-      this.menuEditorModel.canSave(this.getTreeWithoutHeader(newTree))
+      this.menuEditorModel.canSave(this.getTreeWithoutHeader(newTree)),
     );
     this.setState({ tree: newTree });
   };
@@ -624,7 +635,7 @@ class ToolOptions extends Component {
       if (child.key === treeNodeToDelete.key) {
         nodeArrayToSearch.splice(
           nodeArrayToSearch.indexOf(treeNodeToDelete),
-          1
+          1,
         );
       }
     });
@@ -868,6 +879,26 @@ class ToolOptions extends Component {
           </div>
           <div>
             <input
+              id="consolidateDocumentLoading"
+              name="consolidateDocumentLoading"
+              type="checkbox"
+              onChange={(e) => {
+                this.handleInputChange(e);
+              }}
+              checked={this.state.consolidateDocumentLoading}
+            />
+            &nbsp;
+            <label htmlFor="consolidateDocumentLoading">
+              Ladda alla dokument i en request{" "}
+              <i
+                className="fa fa-question-circle"
+                data-toggle="tooltip"
+                title="Hämta alla dokument som menyn refererar till i en enda request, istället för en request per dokument. Kräver att backenden stödjer detta (API v2)."
+              />
+            </label>
+          </div>
+          <div>
+            <input
               id="resizingEnabled"
               name="resizingEnabled"
               type="checkbox"
@@ -909,6 +940,23 @@ class ToolOptions extends Component {
             &nbsp;
             <label htmlFor="enablePrint">Utskrift aktiverad</label>
           </div>
+          {this.state.enablePrint && (
+            <div style={{ paddingLeft: "16px", borderLeft: "2px solid #ddd" }}>
+              <input
+                id="directPrint"
+                name="directPrint"
+                type="checkbox"
+                onChange={(e) => {
+                  this.handleInputChange(e);
+                }}
+                checked={this.state.directPrint}
+              />
+              &nbsp;
+              <label htmlFor="directPrint" style={{ width: "auto" }}>
+                Endast aktiv sida kommer skrivas ut (utan dokumentval)
+              </label>
+            </div>
+          )}
           <div>
             {this.state.pdfLinks &&
               this.state.pdfLinks.map((pdfLink, index) => (

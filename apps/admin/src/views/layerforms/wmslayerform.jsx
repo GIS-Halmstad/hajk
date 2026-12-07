@@ -2,7 +2,11 @@ import React from "react";
 import { Component } from "react";
 import $ from "jquery";
 import { hfetch } from "utils/FetchWrapper";
-import { WMS_VERSION_1_1_0, WMS_VERSION_1_1_1, WMS_VERSION_1_3_0 } from "models/layermanager";
+import {
+  WMS_VERSION_1_1_0,
+  WMS_VERSION_1_1_1,
+  WMS_VERSION_1_3_0,
+} from "models/layermanager";
 
 var solpop;
 
@@ -43,6 +47,7 @@ const defaultState = {
   minMaxZoomAlertOnToggleOnly: false,
   tiled: false,
   showAttributeTableButton: false,
+  hasLabelStyle: false,
   singleTile: false,
   hidpi: true,
   useCustomDpiList: false,
@@ -77,6 +82,7 @@ const defaultState = {
   infoClickSortDesc: true,
   infoclickIcon: "",
   rotateMap: "n",
+  defaultCqlFilter: "",
   hideExpandArrow: false,
   style: [],
   workspaceList: [],
@@ -97,9 +103,11 @@ const supportedProjections = [
   "EPSG:3017",
   "EPSG:3018",
   "EPSG:3021",
+  "EPSG:3035",
   "EPSG:4326",
   "EPSG:3857",
   "EPSG:5847",
+  "EPSG:900913",
   "CRS:84",
 ];
 
@@ -147,9 +155,13 @@ class WMSLayerForm extends Component {
   componentDidUpdate(prevProps, prevState) {
     if (prevState.serverType !== this.state.serverType) {
       let newState = {
-        workspaceSelectorVisible: this.state.serverType === SERVERTYPE_GEOSERVER
+        workspaceSelectorVisible:
+          this.state.serverType === SERVERTYPE_GEOSERVER,
       };
-      newState.tiled = this.state.serverType === SERVERTYPE_GWC_STANDALONE ? true : defaultState.tiled;
+      newState.tiled =
+        this.state.serverType === SERVERTYPE_GWC_STANDALONE
+          ? true
+          : defaultState.tiled;
       this.setState(newState);
     }
   }
@@ -182,7 +194,7 @@ class WMSLayerForm extends Component {
   loadLayersInfoLegendIcon(e) {
     $("#select-layers-info-legend-icon").attr(
       "caller",
-      "select-layers-info-legend-icon"
+      "select-layers-info-legend-icon",
     );
     $("#select-layers-info-legend-icon").trigger("click");
   }
@@ -225,11 +237,10 @@ class WMSLayerForm extends Component {
       let addedLayersInfo = { ...this.state.addedLayersInfo };
 
       // Let's find checked layers projection and pre-select it
-      const foundCrs = this.state.capabilitiesList[
-        "0"
-      ].Capability.Layer.Layer.find((l) => {
-        return l.Name === checkedLayer;
-      });
+      const foundCrs =
+        this.state.capabilitiesList["0"].Capability.Layer.Layer?.find((l) => {
+          return l.Name === checkedLayer;
+        }) || this.state.capabilitiesList["0"].Capability.Layer;
       // Proceed only if this is the first layer to be added (else we risk overwriting existing user selection of projection).
       // Also, make sure that CRS property really exists before proceeding.
       if (
@@ -275,6 +286,8 @@ class WMSLayerForm extends Component {
             style: "",
             queryable: true,
             infoclickIcon: "",
+            hasLabelStyle: false,
+            labelStyle: "",
           };
         });
       }
@@ -284,7 +297,7 @@ class WMSLayerForm extends Component {
           addedLayers: [...this.state.addedLayers, checkedLayer],
           addedLayersInfo: addedLayersInfo,
         },
-        () => this.validateLayers(opts)
+        () => this.validateLayers(opts),
       );
     } else {
       // unchecked..
@@ -305,10 +318,10 @@ class WMSLayerForm extends Component {
         {
           addedLayersInfo: addedLayersInfo,
           addedLayers: this.state.addedLayers.filter(
-            (layer) => layer !== checkedLayer
+            (layer) => layer !== checkedLayer,
           ),
         },
-        () => this.validateLayers(opts)
+        () => this.validateLayers(opts),
       );
     }
   }
@@ -325,8 +338,12 @@ class WMSLayerForm extends Component {
    */
   findInCapabilities(
     layerName,
-    arrayToSearchIn = this.state.capabilities.Capability.Layer.Layer
+    arrayToSearchIn = this.state.capabilities?.Capability?.Layer?.Layer
+      ? this.state.capabilities.Capability.Layer.Layer
+      : [this.state.capabilities?.Capability?.Layer],
   ) {
+    if (!arrayToSearchIn) return null;
+
     let match = null;
     match = arrayToSearchIn.find((l) => {
       if (l.hasOwnProperty("Layer")) {
@@ -354,13 +371,14 @@ class WMSLayerForm extends Component {
       addedLayersInfo: addedLayersInfo,
     });
 
-    let styles = layerInfo.styles
-      ? layerInfo.styles.map((style, i) => (
-          <option key={`style_${style.Name}_${i}`} value={style.Name}>
-            {style.Name}
-          </option>
-        ))
-      : null;
+    let styles =
+      layerInfo.styles && Array.isArray(layerInfo.styles)
+        ? layerInfo.styles.map((style, i) => (
+            <option key={`style_${style.Name}_${i}`} value={style.Name}>
+              {style.Name}
+            </option>
+          ))
+        : null;
 
     return (
       <div className="layerDialog">
@@ -384,7 +402,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
               type="text"
@@ -409,7 +427,7 @@ class WMSLayerForm extends Component {
                 },
                 () => {
                   this.renderLayerInfoDialog(layerInfo);
-                }
+                },
               );
             }}
             type="text"
@@ -433,7 +451,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -453,11 +471,11 @@ class WMSLayerForm extends Component {
                       () => {
                         this.renderLayerInfoDialog(layerInfo);
                         this.props.model.off(
-                          "change:select-layers-info-legend-icon"
+                          "change:select-layers-info-legend-icon",
                         );
-                      }
+                      },
                     );
-                  }
+                  },
                 );
                 this.loadLayersInfoLegendIcon(e);
               }}
@@ -485,7 +503,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             >
@@ -494,6 +512,71 @@ class WMSLayerForm extends Component {
             </select>
           </div>
         </div>
+
+        <div className="form-row split0">
+          <div>
+            <label>Har etikettstil (se issue #1842)</label>
+          </div>
+          <div>
+            <input
+              id="hasLabelStyle"
+              type="checkbox"
+              checked={layerInfo.hasLabelStyle || false}
+              onChange={(e) => {
+                let addedLayersInfo = this.state.addedLayersInfo;
+                addedLayersInfo[layerInfo.id].hasLabelStyle = e.target.checked;
+                if (!e.target.checked) {
+                  addedLayersInfo[layerInfo.id].labelStyle = "";
+                }
+                this.setState(
+                  {
+                    addedLayersInfo: addedLayersInfo,
+                  },
+                  () => {
+                    this.renderLayerInfoDialog(layerInfo);
+                  },
+                );
+              }}
+            />
+          </div>
+        </div>
+
+        {layerInfo.hasLabelStyle && (
+          <div className="form-row split0">
+            <div>
+              <label>Etikettstil</label>
+            </div>
+            <div>
+              <select
+                value={layerInfo.labelStyle || ""}
+                className="control-fixed-width"
+                onChange={(e) => {
+                  let addedLayersInfo = this.state.addedLayersInfo;
+                  addedLayersInfo[layerInfo.id].labelStyle = e.target.value;
+                  this.setState(
+                    {
+                      addedLayersInfo: addedLayersInfo,
+                    },
+                    () => {
+                      this.renderLayerInfoDialog(layerInfo);
+                    },
+                  );
+                }}
+              >
+                <option value={""}>{`<standard: ${layerInfo.id}_labels>`}</option>
+                {layerInfo.labelStyle &&
+                  !layerInfo.styles?.some?.(
+                    (style) => style.Name === layerInfo.labelStyle,
+                  ) && (
+                    <option value={layerInfo.labelStyle}>
+                      {layerInfo.labelStyle}
+                    </option>
+                  )}
+                {styles}
+              </select>
+            </div>
+          </div>
+        )}
 
         <div className="separator">Infoklick</div>
 
@@ -515,7 +598,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -549,7 +632,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
               type="text"
@@ -583,7 +666,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -613,7 +696,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -643,7 +726,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -670,7 +753,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -700,7 +783,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -726,7 +809,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -751,7 +834,7 @@ class WMSLayerForm extends Component {
                   },
                   () => {
                     this.renderLayerInfoDialog(layerInfo);
-                  }
+                  },
                 );
               }}
             />
@@ -780,7 +863,7 @@ class WMSLayerForm extends Component {
             checked: false,
           },
         },
-        layer
+        layer,
       );
       // Don't assume there is something to uncheck - the layer might have been deleted from WMS server,
       // and hence non existing in layers list and impossible to uncheck.
@@ -840,6 +923,8 @@ class WMSLayerForm extends Component {
           style: "",
           queryable: true,
           infoclickIcon: "",
+          hasLabelStyle: false,
+          labelStyle: "",
         };
       }
     });
@@ -849,7 +934,7 @@ class WMSLayerForm extends Component {
         addedLayers: [...layerNames],
         addedLayersInfo: addedLayersInfo,
       },
-      () => this.validateLayers(opts)
+      () => this.validateLayers(opts),
     );
   }
 
@@ -947,8 +1032,10 @@ class WMSLayerForm extends Component {
         }
       };
 
-      if (this.state.capabilities?.Capability?.Layer?.Layer) {
-        this.state.capabilities.Capability.Layer.Layer.forEach((layer) => {
+      if (this.state.capabilities?.Capability?.Layer) {
+        const layersToProcess = this.state.capabilities.Capability.Layer
+          .Layer || [this.state.capabilities.Capability.Layer];
+        layersToProcess.forEach((layer) => {
           recursivePushLayer(layer);
         });
       }
@@ -969,7 +1056,7 @@ class WMSLayerForm extends Component {
 
       var addedLayersInfo = {};
       var capabilities = this.state.capabilitiesList.find(
-        (capabilities) => capabilities.version === layer.version
+        (capabilities) => capabilities.version === layer.version,
       );
       if (layer.layersInfo) {
         addedLayersInfo = layer.layersInfo.reduce((c, l) => {
@@ -1005,6 +1092,7 @@ class WMSLayerForm extends Component {
           infoClickSortProperty: layer.infoClickSortProperty ?? "",
           infoClickSortType: layer.infoClickSortType ?? "string",
           rotateMap: layer.rotateMap ?? "n",
+          defaultCqlFilter: layer.defaultCqlFilter ?? "",
           hideExpandArrow: layer.hideExpandArrow ?? false,
           minMaxZoomAlertOnToggleOnly:
             layer.minMaxZoomAlertOnToggleOnly ?? false,
@@ -1022,7 +1110,7 @@ class WMSLayerForm extends Component {
           this.validate();
 
           if (callback) callback();
-        }
+        },
       );
     });
   }
@@ -1032,10 +1120,20 @@ class WMSLayerForm extends Component {
     // Previously this was done while rendering.
 
     let layerOpts = {};
-    if (!capabilities || !capabilities.Capability) {
+
+    if (
+      !capabilities ||
+      !capabilities.Capability ||
+      !capabilities.Capability.Layer
+    ) {
       return;
     }
-    capabilities.Capability.Layer.Layer.forEach((_layer) => {
+
+    const layers = capabilities.Capability.Layer.Layer || [
+      capabilities.Capability.Layer,
+    ];
+
+    layers.forEach((_layer) => {
       let trueTitle = _layer.hasOwnProperty("Title") ? _layer.Title : "";
       let abstract = _layer.hasOwnProperty("Abstract") ? _layer.Abstract : "";
       let opts = {
@@ -1077,9 +1175,13 @@ class WMSLayerForm extends Component {
 
     // #1469: Stand-Alone GeoWebCache only support v1.1.1 but will (confusingly) answer when called with e.g. ?VERSION=1.3.0,
     // avoiding parsing such version-inconsistent replies by narrowing down WMS versions used for querying server to specifically v1.1.1
-    var versions = this.state.serverType === SERVERTYPE_GWC_STANDALONE ? [ WMS_VERSION_1_1_1 ] : undefined;
+    var versions =
+      this.state.serverType === SERVERTYPE_GWC_STANDALONE
+        ? [WMS_VERSION_1_1_1]
+        : undefined;
     var capabilitiesPromise = this.props.model.getAllWMSCapabilities(
-      this.state.url, versions
+      this.state.url,
+      versions,
     );
 
     capabilitiesPromise
@@ -1102,21 +1204,22 @@ class WMSLayerForm extends Component {
                 () => {
                   this.setLayerOpts(capabilities);
                   this.setServerType();
-                }
+                },
               );
             }
-          }
+          },
         );
       })
       .catch((err) => {
         this.setState({
           load: false,
-          capabilitiesList: []
+          capabilitiesList: [],
         });
         if (this.props.parent) {
           this.props.parent.setState({
             alert: true,
-            alertMessage: "Servern svarar inte eller blockeras av CORS.\nFörsök med en annan URL.",
+            alertMessage:
+              "Servern svarar inte eller blockeras av CORS.\nFörsök med en annan URL.",
           });
         }
       });
@@ -1125,7 +1228,7 @@ class WMSLayerForm extends Component {
   selectVersion(e) {
     var version = e.target.value;
     var capabilities = this.state.capabilitiesList.find(
-      (capabilities) => capabilities.version === version
+      (capabilities) => capabilities.version === version,
     );
 
     var singleTile = this.state.singleTile;
@@ -1181,9 +1284,13 @@ class WMSLayerForm extends Component {
 
   setProjections() {
     let projections;
-    const RS = this.state.version === WMS_VERSION_1_3_0 ? "CRS" : "SRS";  
+    const RS = this.state.version === WMS_VERSION_1_3_0 ? "CRS" : "SRS";
     const capabilities = this.state.capabilities;
-    if (capabilities && capabilities.Capability && capabilities.Capability.Layer) {
+    if (
+      capabilities &&
+      capabilities.Capability &&
+      capabilities.Capability.Layer
+    ) {
       // #1469: Projection metadata can be present on the parent or child Layer element of GetCapabilities
       // both are valid for e.g. OGC WMS v1.1.1 DTD.
       const layers = capabilities.Capability.Layer.Layer;
@@ -1195,9 +1302,9 @@ class WMSLayerForm extends Component {
         projections = layers.flatMap((layer) => {
           // Ensure we always return an array from flatMap by concatenating the layer[RS] if it exists or returning an empty array if not
           return layer[RS] ? [].concat(layer[RS]) : [];
-        });      
+        });
         // Create a Set from the array to remove duplicates, convert it back to an array, and filter out any falsy values (like undefined or null)
-        projections = [...new Set(projections)].filter(Boolean);      
+        projections = [...new Set(projections)].filter(Boolean);
         // If there are no projections left after filtering, set to null
         if (!projections.length) {
           projections = null;
@@ -1212,17 +1319,24 @@ class WMSLayerForm extends Component {
         projections = [projections];
       }
 
-      projections = projections.map(projection => projection ? projection.toUpperCase() : null);
+      projections = projections.map((projection) =>
+        projection ? projection.toUpperCase() : null,
+      );
     }
 
-    return projections ? projections.map((proj, i) => {
-      if (supportedProjections.includes(proj)) {
-        return <option key={i}>{proj}</option>;
-      } else {
-        console.log("Unsupported spatial reference system found in WMS capabilities document, ignoring:", proj);
-        return null;
-      }
-    }) : null;
+    return projections
+      ? projections.map((proj, i) => {
+          if (supportedProjections.includes(proj)) {
+            return <option key={i}>{proj}</option>;
+          } else {
+            console.log(
+              "Unsupported spatial reference system found in WMS capabilities document, ignoring:",
+              proj,
+            );
+            return null;
+          }
+        })
+      : null;
   }
 
   setInfoFormats() {
@@ -1294,6 +1408,8 @@ class WMSLayerForm extends Component {
   }
 
   getLayer() {
+    const cql = this.getValue("defaultCqlFilter");
+
     const o = {
       type: this.state.layerType,
       id: this.state.id,
@@ -1353,6 +1469,7 @@ class WMSLayerForm extends Component {
       infoClickSortDesc: this.getValue("infoClickSortDesc"),
       infoClickSortType: this.getValue("infoClickSortType"),
       rotateMap: this.getValue("rotateMap"),
+      ...(cql?.length > 0 && { defaultCqlFilter: cql }),
       // infoclickIcon: this.getValue("infoclickIcon"),
       hideExpandArrow: this.getValue("hideExpandArrow"),
       // style: this.getValue("style"),
@@ -1404,7 +1521,8 @@ class WMSLayerForm extends Component {
     if (fieldName === "searchFields") value = value || null;
     if (fieldName === "displayFields") value = value || null;
     if (fieldName === "zIndex") value = value || null;
-    if (fieldName === "opacity") value = parseFloat(Number(value).toFixed(2));
+    if (fieldName === "opacity")
+      value = value === "" ? "" : parseFloat(Number(value).toFixed(2));
     if (fieldName === "infoClickSortDesc") value = input.checked;
     if (fieldName === "hideExpandArrow") value = input.checked;
 
@@ -1412,7 +1530,7 @@ class WMSLayerForm extends Component {
   }
 
   validate() {
-    var validationFields = ["url", "caption", "layers"];
+    var validationFields = ["url", "caption", "layers", "opacity"];
     var errors = [];
 
     validationFields.forEach((field) => {
@@ -1463,7 +1581,7 @@ class WMSLayerForm extends Component {
         }
         break;
       case "opacity":
-        if (isNaN(Number(value)) || value < 0 || value > 1) {
+        if (value === "" || isNaN(value) || value < 0 || value > 1) {
           valid = false;
         }
         break;
@@ -1491,7 +1609,7 @@ class WMSLayerForm extends Component {
       } else {
         this.setState({
           validationErrors: this.state.validationErrors.filter(
-            (v) => v !== fieldName
+            (v) => v !== fieldName,
           ),
         });
       }
@@ -1509,10 +1627,12 @@ class WMSLayerForm extends Component {
       const res = await hfetch(url);
       if (!res.ok) {
         // Handle non-successful responses, e.g. HTTP/404 when REST API is not exposed
-        throw new Error('Failed to fetch workspaces: ' + res.status);
+        throw new Error("Failed to fetch workspaces: " + res.status);
       }
       const json = await res.json();
-      var sortedWorkspaces = json.workspaces.workspace.sort(GetSortOrder("name")); //Pass the attribute to be sorted on
+      var sortedWorkspaces = json.workspaces.workspace.sort(
+        GetSortOrder("name"),
+      ); //Pass the attribute to be sorted on
 
       function GetSortOrder(prop) {
         return function (a, b) {
@@ -1529,7 +1649,8 @@ class WMSLayerForm extends Component {
       if (this.props.parent) {
         this.props.parent.setState({
           alert: true,
-          alertMessage: "Workspace-listan kan inte hämtas från denna server, välj \"Alla\".",
+          alertMessage:
+            'Workspace-listan kan inte hämtas från denna server, välj "Alla".',
         });
       } else {
         console.warn("Workspace fetch from REST API failed.");
@@ -1543,7 +1664,7 @@ class WMSLayerForm extends Component {
 
     if (e.target.value.includes(".") || e.target.value.includes(",")) {
       kv[key] = parseFloat(
-        parseFloat(e.target.value.replace(",", ".")).toFixed(1)
+        parseFloat(e.target.value.replace(",", ".")).toFixed(1),
       );
     } else {
       kv[key] = parseInt(e.target.value);
@@ -1650,7 +1771,7 @@ class WMSLayerForm extends Component {
                   url:
                     this.state.url.substring(
                       0,
-                      this.state.url.lastIndexOf("geoserver/") + 10
+                      this.state.url.lastIndexOf("geoserver/") + 10,
                     ) + e.target.value,
                 })
               }
@@ -2078,12 +2199,14 @@ class WMSLayerForm extends Component {
             max="1"
             ref="input_opacity"
             value={this.state.opacity}
-            className={
-              (this.getValidationClass("opacity"), "control-fixed-width")
-            }
+            className={`${this.getValidationClass(
+              "opacity"
+            )} control-fixed-width`}
             onChange={(e) => {
-              this.setState({ opacity: e.target.value });
-              this.validateField("opacity");
+              const v = e.target.value;
+              this.setState({ opacity: v }, () =>
+                this.validateField("opacity")
+              );
             }}
           />
         </div>
@@ -2130,7 +2253,7 @@ class WMSLayerForm extends Component {
             onChange={(e) => {
               const v = e.target.value;
               this.setState({ maxZoom: v }, () =>
-                this.validateField("maxZoom")
+                this.validateField("maxZoom"),
               );
             }}
           />
@@ -2166,6 +2289,18 @@ class WMSLayerForm extends Component {
             <option value="s">Syd</option>
             <option value="w">Väst</option>
           </select>
+        </div>
+        <div>
+          <label>CQL-filter:</label>
+          <input
+            className="control-fixed-width"
+            ref="input_defaultCqlFilter"
+            placeholder="foo='bar' AND fii='baz'"
+            value={this.state.defaultCqlFilter}
+            onChange={(e) => {
+              this.setState({ defaultCqlFilter: e.target.value });
+            }}
+          />
         </div>
         <div className="separator">Metadata</div>
         <div>

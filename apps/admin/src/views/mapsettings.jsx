@@ -17,8 +17,13 @@ import LayersIcon from "@material-ui/icons/Layers";
 import SwapVertIcon from "@material-ui/icons/SwapVert";
 import SettingsIcon from "@material-ui/icons/Settings";
 import BuildIcon from "@material-ui/icons/Build";
+import FolderIcon from "@material-ui/icons/Folder";
+import HighlightOffIcon from "@material-ui/icons/HighlightOff";
+import CheckCircleOutline from "@material-ui/icons/CheckCircleOutline";
+import { Chip } from "@material-ui/core";
 import { withStyles } from "@material-ui/core/styles";
 import { red, green, blue } from "@material-ui/core/colors";
+import { v4 as uuidv4 } from "uuid";
 
 var defaultState = {
   alert: false,
@@ -26,8 +31,39 @@ var defaultState = {
   alertMessage: "",
   content: "",
   maps: [],
+  mode: "add",
+  currentEditingLayer: null,
   confirmAction: () => {},
   denyAction: () => {},
+};
+
+const defaultLayerMenuOptions = {
+  visibleAtStart: true,
+  visibleAtStartMobile: false,
+  backgroundSwitcherBlack: true,
+  backgroundSwitcherWhite: true,
+  enableOSM: false,
+  OSMVisibleAtStart: false,
+  enableOSMVector: false,
+  OSMVectorVisibleAtStart: false,
+  osmVectorStyleUrl: "",
+  osmVectorRenderMode: "vector",
+  showBreadcrumbs: false,
+  showDrawOrderView: false,
+  showFilter: false,
+  showQuickAccess: false,
+  legendForceTransparency: false,
+  legendTryHiDPI: false,
+  enableSystemLayersSwitch: false,
+  lockDrawOrderBaselayer: false,
+  enableQuickAccessPresets: false,
+  enableUserQuickAccessFavorites: false,
+  enableTransparencySlider: true,
+  dropdownThemeMaps: false,
+  minMaxZoomAlertOnToggleOnly: false,
+  cqlFilterVisible: false,
+  showLegendByDefault: false,
+  renderSpecialBackgroundsAtBottom: false,
 };
 
 const ColorButtonRed = withStyles((theme) => ({
@@ -86,6 +122,7 @@ $.fn.editable = function (component) {
       remove.remove();
       toggled.remove();
       expanded.remove();
+      exclusive.remove();
       infogroupcontainer.remove();
       infogroupvisible.remove();
       infogrouptitle.remove();
@@ -104,6 +141,7 @@ $.fn.editable = function (component) {
       let name = input.val();
       let toggled = checkbox2.is(":checked");
       let expanded = checkbox.is(":checked");
+      let exclusive = checkbox6.is(":checked");
       let infogroupvisible = checkbox5.is(":checked");
       let infogrouptitle = infogroupvisible ? input5.val() : "";
       let infogrouptext = infogroupvisible ? input6.val() : "";
@@ -116,6 +154,7 @@ $.fn.editable = function (component) {
       node.parent().attr("data-name", name);
       node.parent().attr("data-toggled", toggled);
       node.parent().attr("data-expanded", expanded);
+      node.parent().attr("data-exclusive", exclusive);
       node.parent().attr("data-infogroupvisible", infogroupvisible);
       node.parent().attr("data-infogrouptitle", infogrouptitle);
       node.parent().attr("data-infogrouptext", infogrouptext);
@@ -163,6 +202,7 @@ $.fn.editable = function (component) {
       id12 = Math.floor(Math.random() * 1e5),
       id13 = Math.floor(Math.random() * 1e5),
       id14 = Math.floor(Math.random() * 1e5),
+      id15 = Math.floor(Math.random() * 1e5),
       ok = $('<span class="btn btn-success">OK</span>'),
       layerOk = $('<span class="btn btn-success">OK</span>'),
       layerOk2 = $('<span class="btn btn-success">OK</span>'),
@@ -182,6 +222,9 @@ $.fn.editable = function (component) {
       label5 = $(`<br /><label for="${id6}">Tillträde</label><br />`),
       label6 = $(`<label for="${id7}">Infobox</label><br />`),
       label7 = $(`<label for="${id8}">Infodokument&nbsp;</label>`).css(
+        groupCheckboxLabelStyle
+      ),
+      label14 = $(`<label for="${id15}">Exklusiv grupp&nbsp;</label>`).css(
         groupCheckboxLabelStyle
       ),
       label8 = $(`<label for="${id9}">Rubrik&nbsp;</label>`).css(
@@ -207,6 +250,7 @@ $.fn.editable = function (component) {
       checkbox3 = $(`<input id="${id3}" type="checkbox"/>`),
       checkbox4 = $(`<input id="${id4}" type="text" value="Nytt namn"/><br />`),
       checkbox5 = $(`<input id="${id8}" type="checkbox"/>`),
+      checkbox6 = $(`<input id="${id15}" type="checkbox"/>`),
       remove = $('<span class="fa fa-minus-circle"></span>'),
       input = $("<input />"),
       input2 = $(`<input id="${id5}" type="text" placeholder="Ny länk"/>`),
@@ -222,6 +266,7 @@ $.fn.editable = function (component) {
       input10 = $(`<input id="${id14}" type="text"/>`).css(infoGroupInputStyle),
       expanded = $('<div class="expanded-at-start"></div>'),
       toggled = $('<div class="expanded-at-start"></div>'),
+      exclusive = $('<div class="expanded-at-start"></div>'),
       infogroupvisible = $('<div class="expanded-at-start"></div>'),
       infogroupcontainer = $('<div class="info-groupContainer"></div>'),
       infogrouptitle = $("<div></div>").css(infoGroupStyle),
@@ -257,6 +302,9 @@ $.fn.editable = function (component) {
     }
     if (node.parent().attr("data-toggled")) {
       checkbox2.attr("checked", JSON.parse(node.parent().attr("data-toggled")));
+    }
+    if (node.parent().attr("data-exclusive")) {
+      checkbox6.attr("checked", JSON.parse(node.parent().attr("data-exclusive")));
     }
 
     if (node.parent().attr("data-infogroupvisible")) {
@@ -309,6 +357,7 @@ $.fn.editable = function (component) {
     ) {
       expanded.append(checkbox, label);
       toggled.append(checkbox2, label2);
+      exclusive.append(checkbox6, label14);
       infogroupvisible.append(checkbox5, label7);
       infogrouptitle.append(label8, input5);
       infogrouptext.append(label9, input6);
@@ -391,7 +440,7 @@ $.fn.editable = function (component) {
       marginTop: "7px",
     });
 
-    tools.append(ok, abort, toggled, expanded, infogroupvisible);
+    tools.append(ok, abort, toggled, expanded, exclusive, infogroupvisible);
 
     infogroupcontainer.append(
       infogrouptitle,
@@ -450,34 +499,44 @@ $.fn.editable = function (component) {
  *
  */
 class Menu extends Component {
-  state = {
-    adGroups: [],
-    isHidden: true,
-    drawOrder: false,
-    layerMenu: true,
-    addedLayers: [],
-    maps: [],
-    active: true,
-    visibleAtStart: true,
-    visibleAtStartMobile: false,
-    backgroundSwitcherBlack: true,
-    backgroundSwitcherWhite: true,
-    enableOSM: false,
-    showBreadcrumbs: false,
-    showActiveLayersView: false,
-    enableTransparencySlider: true,
-    instruction: "",
-    dropdownThemeMaps: false,
-    themeMapHeaderCaption: "Temakartor",
-    visibleForGroups: [],
-    adList: null,
-    target: "toolbar",
-    position: "left",
-    width: "",
-    height: "",
-    title: "Innehåll",
-    description: "Välj innehåll att visa i kartan",
-  };
+  constructor() {
+    super();
+    this.state = {
+      adGroups: [],
+      isHidden: true,
+      drawOrder: false,
+      layerMenu: true,
+      addedLayers: [],
+      maps: [],
+      active: true,
+      ...defaultLayerMenuOptions,
+      drawOrderViewInfoText:
+        "Här kan du ändra ritordning på tända lager i kartan. Dra lagret upp eller ner i listan och släpp på önskad plats.",
+      quickAccessTopicsInfoText:
+        "Här kan du ladda färdiga teman till snabbåtkomst. Teman innehåller tända och släckta lager, samt bakgrund.",
+      userQuickAccessFavoritesInfoText:
+        "Här kan du hantera och redigera dina sparade favoriter.",
+      instruction: "",
+      themeMapHeaderCaption: "Temakartor",
+      visibleForGroups: [],
+      adList: null,
+      target: "toolbar",
+      position: "left",
+      width: "",
+      height: "",
+      title: "Innehåll",
+      description: "Välj innehåll att visa i kartan",
+      quickAccessPresets: [],
+      importedLayers: [],
+      importedMetadata: {},
+      keywords: [],
+      keywordInput: "",
+    };
+    this.titleRef = React.createRef();
+    this.authorRef = React.createRef();
+    this.descriptionRef = React.createRef();
+    this.fileInputRef = React.createRef();
+  }
 
   /**
    *
@@ -499,28 +558,79 @@ class Menu extends Component {
           reset: false,
           active: existingConfig.active,
           visibleAtStart:
-            existingConfig.visibleAtStart ?? this.state.visibleAtStart,
+            existingConfig.visibleAtStart ??
+            defaultLayerMenuOptions.visibleAtStart,
           visibleAtStartMobile:
             existingConfig.visibleAtStartMobile ??
-            this.state.visibleAtStartMobile,
+            defaultLayerMenuOptions.visibleAtStartMobile,
           backgroundSwitcherBlack:
             existingConfig.backgroundSwitcherBlack ??
-            this.state.backgroundSwitcherBlack,
+            defaultLayerMenuOptions.backgroundSwitcherBlack,
           backgroundSwitcherWhite:
             existingConfig.backgroundSwitcherWhite ??
-            this.state.backgroundSwitcherWhite,
-          enableOSM: existingConfig.enableOSM ?? this.state.enableOSM,
+            defaultLayerMenuOptions.backgroundSwitcherWhite,
+          enableOSM:
+            existingConfig.enableOSM ?? defaultLayerMenuOptions.enableOSM,
+          OSMVisibleAtStart:
+            existingConfig.OSMVisibleAtStart ??
+            defaultLayerMenuOptions.OSMVisibleAtStart,
+          enableOSMVector:
+            existingConfig.enableOSMVector ??
+            defaultLayerMenuOptions.enableOSMVector,
+          OSMVectorVisibleAtStart:
+            existingConfig.OSMVectorVisibleAtStart ??
+            defaultLayerMenuOptions.OSMVectorVisibleAtStart,
+          osmVectorStyleUrl:
+            existingConfig.osmVectorStyleUrl ??
+            defaultLayerMenuOptions.osmVectorStyleUrl,
+          osmVectorRenderMode:
+            existingConfig.osmVectorRenderMode ??
+            defaultLayerMenuOptions.osmVectorRenderMode,
           showBreadcrumbs:
-            existingConfig.showBreadcrumbs ?? this.state.showBreadcrumbs,
-          showActiveLayersView:
-            existingConfig.showActiveLayersView ??
-            this.state.showActiveLayersView,
+            existingConfig.showBreadcrumbs ??
+            defaultLayerMenuOptions.showBreadcrumbs,
+          showDrawOrderView:
+            existingConfig.showDrawOrderView ??
+            defaultLayerMenuOptions.showDrawOrderView,
+          showFilter:
+            existingConfig.showFilter ?? defaultLayerMenuOptions.showFilter,
+          showQuickAccess:
+            existingConfig.showQuickAccess ??
+            defaultLayerMenuOptions.showQuickAccess,
+          legendForceTransparency:
+            existingConfig.legendForceTransparency ??
+            defaultLayerMenuOptions.legendForceTransparency,
+          legendTryHiDPI:
+            existingConfig.legendTryHiDPI ??
+            defaultLayerMenuOptions.legendTryHiDPI,
+          enableSystemLayersSwitch:
+            existingConfig.enableSystemLayersSwitch ??
+            defaultLayerMenuOptions.enableSystemLayersSwitch,
+          lockDrawOrderBaselayer:
+            existingConfig.lockDrawOrderBaselayer ??
+            defaultLayerMenuOptions.lockDrawOrderBaselayer,
+          drawOrderViewInfoText:
+            existingConfig.drawOrderViewInfoText ||
+            "Här kan du ändra ritordning på tända lager i kartan. Dra lagret upp eller ner i listan och släpp på önskad plats.",
+          enableQuickAccessPresets:
+            existingConfig.enableQuickAccessPresets ??
+            defaultLayerMenuOptions.enableQuickAccessPresets,
+          quickAccessTopicsInfoText:
+            existingConfig.quickAccessTopicsInfoText ||
+            "Här kan du ladda färdiga teman till snabbåtkomst. Teman innehåller tända och släckta lager, samt bakgrund.",
+          enableUserQuickAccessFavorites:
+            existingConfig.enableUserQuickAccessFavorites ??
+            defaultLayerMenuOptions.enableUserQuickAccessFavorites,
+          userQuickAccessFavoritesInfoText:
+            existingConfig.userQuickAccessFavoritesInfoText ||
+            "Här kan du hantera och redigera dina sparade favoriter.",
           enableTransparencySlider:
             existingConfig.enableTransparencySlider ??
-            this.state.enableTransparencySlider,
+            defaultLayerMenuOptions.enableTransparencySlider,
           instruction: existingConfig.instruction,
           dropdownThemeMaps:
-            existingConfig.dropdownThemeMaps ?? this.state.dropdownThemeMaps,
+            existingConfig.dropdownThemeMaps ??
+            defaultLayerMenuOptions.dropdownThemeMaps,
           themeMapHeaderCaption: existingConfig.themeMapHeaderCaption,
           visibleForGroups: existingConfig.visibleForGroups
             ? existingConfig.visibleForGroups
@@ -531,6 +641,19 @@ class Menu extends Component {
           height: existingConfig.height || "",
           title: existingConfig.title || "",
           description: existingConfig.description || "",
+          quickAccessPresets: existingConfig.quickAccessPresets || [],
+          minMaxZoomAlertOnToggleOnly:
+            existingConfig.minMaxZoomAlertOnToggleOnly ??
+            defaultLayerMenuOptions.minMaxZoomAlertOnToggleOnly,
+          cqlFilterVisible:
+            existingConfig.cqlFilterVisible ??
+            defaultLayerMenuOptions.cqlFilterVisible,
+          showLegendByDefault:
+            existingConfig.showLegendByDefault ??
+            defaultLayerMenuOptions.showLegendByDefault,
+          renderSpecialBackgroundsAtBottom:
+            existingConfig.renderSpecialBackgroundsAtBottom ??
+            defaultLayerMenuOptions.renderSpecialBackgroundsAtBottom,
         });
         $(".tree-view li").editable(this);
         $(".tree-view > ul").sortable();
@@ -711,17 +834,13 @@ class Menu extends Component {
    */
   getLayerNameFromIdForDisplay(id) {
     var layer = this.props.model.get("layers").find((layer) => layer.id === id);
-    let ret = "";
     if (layer) {
-      if (layer.internalLayerName?.length > 0) {
-        ret = layer.internalLayerName;
-      } else {
-        ret = layer.caption;
-      }
+      return `${layer.internalLayerName || layer.caption} (${layer.type}) ${layer?.layers?.length > 1 ? `(${layer.layers.length} underlager)` : ""}`;
+
     } else {
-      ret = `---[layer id ${id} not found]---`;
+      return `---[layer id ${id} not found]---`;
     }
-    return ret;
+
   }
 
   /**
@@ -731,16 +850,39 @@ class Menu extends Component {
     var settings = {
       groups: [],
       baselayers: [],
+      quickAccessPresets: this.state.quickAccessPresets,
       active: this.state.active,
       visibleAtStart: this.state.visibleAtStart,
       visibleAtStartMobile: this.state.visibleAtStartMobile,
       backgroundSwitcherBlack: this.state.backgroundSwitcherBlack,
       backgroundSwitcherWhite: this.state.backgroundSwitcherWhite,
       enableOSM: this.state.enableOSM,
+      OSMVisibleAtStart: this.state.OSMVisibleAtStart,
+      enableOSMVector: this.state.enableOSMVector,
+      OSMVectorVisibleAtStart: this.state.OSMVectorVisibleAtStart,
+      osmVectorStyleUrl: this.state.osmVectorStyleUrl,
+      osmVectorRenderMode: this.state.osmVectorRenderMode,
       showBreadcrumbs: this.state.showBreadcrumbs,
-      showActiveLayersView: this.state.showActiveLayersView,
+      showDrawOrderView: this.state.showDrawOrderView,
+      showFilter: this.state.showFilter,
+      showQuickAccess: this.state.showQuickAccess,
+      legendForceTransparency: this.state.legendForceTransparency,
+      legendTryHiDPI: this.state.legendTryHiDPI,
+      enableSystemLayersSwitch: this.state.enableSystemLayersSwitch,
+      lockDrawOrderBaselayer: this.state.lockDrawOrderBaselayer,
+      drawOrderViewInfoText: this.state.drawOrderViewInfoText,
+      enableQuickAccessPresets: this.state.enableQuickAccessPresets,
+      quickAccessTopicsInfoText: this.state.quickAccessTopicsInfoText,
+      enableUserQuickAccessFavorites: this.state.enableUserQuickAccessFavorites,
+      userQuickAccessFavoritesInfoText:
+        this.state.userQuickAccessFavoritesInfoText,
       enableTransparencySlider: this.state.enableTransparencySlider,
       instruction: this.state.instruction,
+      minMaxZoomAlertOnToggleOnly: this.state.minMaxZoomAlertOnToggleOnly,
+      cqlFilterVisible: this.state.cqlFilterVisible,
+      showLegendByDefault: this.state.showLegendByDefault,
+      renderSpecialBackgroundsAtBottom:
+        this.state.renderSpecialBackgroundsAtBottom,
       dropdownThemeMaps: this.state.dropdownThemeMaps,
       themeMapHeaderCaption: this.state.themeMapHeaderCaption,
       visibleForGroups: this.state.visibleForGroups.map(
@@ -826,6 +968,7 @@ class Menu extends Component {
         name: node.dataset.name,
         toggled: checkIfTrue(node.dataset.toggled),
         expanded: checkIfTrue(node.dataset.expanded),
+        exclusive: checkIfTrue(node.dataset.exclusive),
         infogroupvisible: checkIfTrue(node.dataset.infogroupvisible),
         infogrouptitle: node.dataset.infogrouptitle,
         infogrouptext: node.dataset.infogrouptext,
@@ -968,6 +1111,67 @@ class Menu extends Component {
   /**
    *
    */
+  saveQuickAccessPresets() {
+    // Get the current configuration.
+    var config = this.props.model.get("layerMenuConfig");
+
+    // Update the quickAccessPresets property in the configuration.
+    config.quickAccessPresets = this.state.quickAccessPresets;
+
+    // Save the updated configuration.
+    this.props.model.updateConfig(config, (success) => {
+      if (success) {
+        this.setState({
+          content: "mapsettings",
+          alert: true,
+          alertMessage: "Uppdateringen lyckades.",
+        });
+        this.forceUpdate();
+      } else {
+        this.setState({
+          alert: true,
+          alertMessage: "Uppdateringen misslyckades.",
+        });
+      }
+    });
+  }
+
+  /**
+   *
+   */
+  saveLayerEdits = () => {
+    const { currentEditingLayer, keywords } = this.state;
+    const updatedTitle = this.titleRef.current.value;
+    const updatedAuthor = this.authorRef.current.value;
+    const updatedDescription = this.descriptionRef.current.value;
+
+    this.setState(
+      (prevState) => {
+        const updatedLayers = prevState.quickAccessPresets.map((layer) => {
+          if (layer.id === currentEditingLayer.id) {
+            return {
+              ...layer,
+              title: updatedTitle,
+              author: updatedAuthor,
+              description: updatedDescription,
+              keywords: keywords,
+            };
+          }
+          return layer;
+        });
+
+        return { quickAccessPresets: updatedLayers, mode: "add" };
+      },
+      () => {
+        this.saveQuickAccessPresets(); // Save the configuration after the update.
+        this.cancelInput(); // Clear the input fields and reset the state.
+      }
+    );
+  };
+
+  /**
+   *
+   */
   isLayerIncludedInConfig(id) {
     return $('.tree-view li.layer-node[data-id="' + id + '"]').length > 0;
   }
@@ -996,6 +1200,7 @@ class Menu extends Component {
     name,
     expanded,
     toggled,
+    exclusive,
     infogroupvisible,
     infogrouptitle,
     infogrouptext,
@@ -1012,6 +1217,7 @@ class Menu extends Component {
         data-type="group"
         data-toggled="${toggled}"
         data-expanded="${expanded}"
+        data-exclusive="${exclusive}"
         data-infogroupvisible="${infogroupvisible}"
         data-infogrouptitle="${infogrouptitle}"
         data-infogrouptext="${infogrouptext}"
@@ -1102,7 +1308,7 @@ class Menu extends Component {
 
       switch (layer.type) {
         case "WMS":
-          displayType = "";
+          displayType = "(WMS)";
           break;
         case "WMTS":
           displayType = "(WMTS)";
@@ -1117,6 +1323,7 @@ class Menu extends Component {
           break;
       }
 
+
       return (
         <li
           className="layer-item"
@@ -1126,10 +1333,15 @@ class Menu extends Component {
           <span className={cls} />
           &nbsp;
           <span className="main-box">
-            {layer.internalLayerName?.length > 0
-              ? layer.internalLayerName
-              : layer.caption}{" "}
-            {displayType}
+            {layer.internalLayerName || layer.caption}
+            <span className="layer-extra-info">
+              &nbsp;{displayType}
+              {layer?.layers?.length > 1 && (
+                <span className="sub-layers">
+                  &nbsp;({layer.layers.length} underlager)
+                </span>
+              )}
+            </span>
           </span>
         </li>
       );
@@ -1223,6 +1435,7 @@ class Menu extends Component {
               data-type="group"
               data-expanded={group.expanded}
               data-toggled={group.toggled}
+              data-exclusive={group.exclusive}
               data-infogroupvisible={group.infogroupvisible}
               data-infogrouptitle={group.infogrouptitle}
               data-infogrouptext={group.infogrouptext}
@@ -1263,6 +1476,7 @@ class Menu extends Component {
       layerMenu: false,
       mapOptions: false,
       toolOptions: false,
+      quickLayers: false,
     });
 
     setTimeout(() => {
@@ -1282,6 +1496,7 @@ class Menu extends Component {
       drawOrder: false,
       mapOptions: false,
       toolOptions: false,
+      quickLayers: false,
     });
 
     setTimeout(() => {
@@ -1300,6 +1515,7 @@ class Menu extends Component {
       layerMenu: false,
       mapOptions: true,
       toolOptions: false,
+      quickLayers: false,
     });
   }
   /**
@@ -1311,6 +1527,19 @@ class Menu extends Component {
       layerMenu: false,
       mapOptions: false,
       toolOptions: true,
+      quickLayers: false,
+    });
+  }
+  /**
+   *
+   */
+  togglequickLayers() {
+    this.setState({
+      drawOrder: false,
+      layerMenu: false,
+      mapOptions: false,
+      toolOptions: false,
+      quickLayers: true,
     });
   }
 
@@ -1520,6 +1749,288 @@ class Menu extends Component {
       </div>
     );
   }
+
+  /**
+   * Renders method for adding and removing quick layers.
+   */
+  renderQuickLayers() {
+    let filteredLayers = this.state.quickAccessPresets;
+
+    // Apply filter only when filterString is not empty.
+    if (this.state.filterString) {
+      filteredLayers = filteredLayers.filter((layer) =>
+        layer.title
+          .toLowerCase()
+          .includes(this.state.filterString.toLowerCase())
+      );
+    }
+
+    return filteredLayers.map((layer, i) => {
+      return (
+        <li
+          className="layer-item"
+          key={i}
+          onClick={() => this.enterEditMode(layer)}
+        >
+          <span className="main-box">{layer.title}</span>
+          <i
+            className="fa fa-trash"
+            onClick={(event) => {
+              event.stopPropagation(); // Prevents the edit mode activation when clicking the delete icon
+              this.showDeleteConfirmation(layer.id, layer.title);
+            }}
+          />
+        </li>
+      );
+    });
+  }
+
+  /**
+   *
+   */
+  filterQuickLayers(e) {
+    this.setState({
+      filterString: e.target.value,
+    });
+  }
+
+  /**
+   *
+   */
+  enterEditMode(layer) {
+    this.setState(
+      {
+        mode: "edit",
+        currentEditingLayer: layer,
+        keywords: layer.keywords || [],
+        keywordInput: "",
+      },
+      () => {
+        this.titleRef.current.value = layer.title || "";
+        this.authorRef.current.value = layer.author || "";
+        this.descriptionRef.current.value = layer.description || "";
+      }
+    );
+  }
+
+  /**
+   *
+   */
+  cancelInput = () => {
+    this.titleRef.current.value = "";
+    this.authorRef.current.value = "";
+    this.descriptionRef.current.value = "";
+
+    this.fileInputRef.current.value = "";
+
+    this.setState({
+      importMessage: "",
+      importedLayers: [],
+      importedMetadata: {},
+      mode: "add",
+      keywords: [],
+      keywordInput: "",
+    });
+  };
+
+  /**
+   *
+   */
+  deleteQuickLayerFromList(id) {
+    this.setState(
+      (prevState) => ({
+        quickAccessPresets: prevState.quickAccessPresets.filter(
+          (layer) => layer.id !== id
+        ),
+      }),
+      () => {
+        // After state is updated, save the configuration.
+        this.saveQuickAccessPresets();
+        this.hideConfirmation();
+      }
+    );
+  }
+
+  /**
+   *
+   */
+  showDeleteConfirmation = (id, title) => {
+    this.setState({
+      alert: true,
+      confirm: true,
+      alertMessage: `Du kommer att radera tema "${title}" permanent.`,
+      confirmAction: () => this.deleteQuickLayerFromList(id),
+      denyAction: this.hideConfirmation,
+    });
+  };
+
+  /**
+   *
+   */
+  hideConfirmation = () => {
+    this.setState({
+      alert: false,
+      confirm: false,
+      alertMessage: "",
+    });
+  };
+
+  /**
+   *
+   */
+  addQuickLayer = () => {
+    const title = this.titleRef.current.value;
+    const author = this.authorRef.current.value;
+    const description = this.descriptionRef.current.value;
+    const { keywords, importedLayers, importStatus } = this.state;
+
+    if (title === "" || importedLayers.length === 0 || !importStatus) {
+      alert(
+        "Ange titel och importera en giltig JSON-fil innan du lägger till ett nytt tema."
+      );
+      return;
+    }
+
+    const newLayer = {
+      id: uuidv4(),
+      title: title,
+      author: author,
+      description: description,
+      keywords: keywords,
+      layers: importedLayers,
+      metadata: this.state.importedMetadata,
+    };
+
+    this.setState(
+      (prevState) => ({
+        quickAccessPresets: [...prevState.quickAccessPresets, newLayer],
+        importedLayers: [],
+        importedMetadata: {},
+        importStatus: false,
+        importMessage: "",
+      }),
+      () => {
+        this.saveQuickAccessPresets();
+      }
+    );
+
+    this.cancelInput(); // Clear the input fields and reset the state.
+  };
+
+  /**
+   *
+   */
+  importJSON = (event) => {
+    const fileReader = new FileReader();
+    fileReader.readAsText(event.target.files[0], "UTF-8");
+    fileReader.onload = (e) => {
+      try {
+        const result = JSON.parse(e.target.result);
+        if (!this.validateImportedJSON(result)) {
+          this.setState({
+            importStatus: false,
+            importMessage: "Filen är felaktig och kunde inte läsas in.",
+          });
+        } else {
+          // Set state with imported data.
+          this.setState({
+            importedLayers: result.layers,
+            importedMetadata: result.metadata,
+            importStatus: true,
+            importMessage: "Filen är korrekt och fungerar.",
+          });
+
+          // Update refs if metadata and its properties exist.
+          if (result.metadata) {
+            if (result.metadata.title && this.titleRef.current) {
+              this.titleRef.current.value = result.metadata.title;
+            }
+            if (result.metadata.description && this.descriptionRef.current) {
+              this.descriptionRef.current.value = result.metadata.description;
+            }
+          }
+        }
+      } catch (error) {
+        this.setState({
+          importStatus: false,
+          importMessage: "Filen är felaktig och kunde inte läsas in.",
+        });
+      }
+    };
+  };
+
+  /**
+   *
+   */
+  validateImportedJSON(json) {
+    if (!json) return false;
+
+    // Check metadata properties.
+    if (!json.metadata || typeof json.metadata !== "object") {
+      return false;
+    }
+    const requiredMetadataProps = [
+      "savedAt",
+      "numberOfLayers",
+      "title",
+      "description",
+    ];
+    if (
+      !requiredMetadataProps.every((prop) => json.metadata.hasOwnProperty(prop))
+    ) {
+      return false;
+    }
+
+    // Check layers properties.
+    if (!json.layers || !Array.isArray(json.layers)) {
+      return false;
+    }
+    const requiredLayerProps = [
+      "id",
+      "visible",
+      "subLayers",
+      "opacity",
+      "drawOrder",
+    ];
+    if (
+      !json.layers.every((layer) =>
+        requiredLayerProps.every((prop) => layer.hasOwnProperty(prop))
+      )
+    ) {
+      return false;
+    }
+
+    return true;
+  }
+
+  /**
+   *
+   */
+  addKeyword = () => {
+    const newKeyword = this.state.keywordInput.trim();
+    if (newKeyword) {
+      this.setState((prevState) => ({
+        keywords: [...prevState.keywords, newKeyword],
+        keywordInput: "",
+      }));
+    }
+  };
+
+  /**
+   *
+   */
+  handleKeywordChange = (e) => {
+    this.setState({ keywordInput: e.target.value });
+  };
+
+  /**
+   *
+   */
+  removeKeyword = (index) => {
+    this.setState((prevState) => ({
+      keywords: prevState.keywords.filter((_, i) => i !== index),
+    }));
+  };
 
   /**
    *
@@ -1781,19 +2292,91 @@ class Menu extends Component {
               </div>
               <div>
                 <input
-                  id="showActiveLayersView"
-                  name="showActiveLayersView"
+                  id="showDrawOrderView"
+                  name="showDrawOrderView"
                   type="checkbox"
                   onChange={this.handleInputChange}
-                  checked={this.state.showActiveLayersView}
+                  checked={this.state.showDrawOrderView}
                 />
                 &nbsp;
-                <label className="long-label" htmlFor="showActiveLayersView">
-                  Visa en flik med aktiva lager (beta){" "}
+                <label className="long-label" htmlFor="showDrawOrderView">
+                  Visa en flik med ritordning{" "}
                   <i
                     className="fa fa-question-circle"
                     data-toggle="tooltip"
-                    title="När rutan är ikryssad visas en tredje flik i Lagerhanteraren. Där kan användaren bland annat styra ritordningen av aktiva lager."
+                    title="När rutan är ikryssad visas en flik i lagerhanteraren för hantering av ritordning."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="showFilter"
+                  name="showFilter"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.showFilter}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="showFilter">
+                  Visa filter{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad visas ett fält i lagerhanteraren för filter."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="showQuickAccess"
+                  name="showQuickAccess"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.showQuickAccess}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="showQuickAccess">
+                  Visa en grupp med snabbåtkomst{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad visas en grupp för snabbåtkomst i lagerhanteraren."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="legendForceTransparency"
+                  name="legendForceTransparency"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.legendForceTransparency}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="legendForceTransparency">
+                  Försök att göra teckenförteckning transparent (Experimentell){" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="Lagerhanteraren kommer försöka att göra GetLegendGraphics transparenta och lägga till en bakgrund för att fungera bättre visuellt i vissa lägen. I GeoServer kommer även texten bli vit istället i dark mode"
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="legendTryHiDPI"
+                  name="legendTryHiDPI"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.legendTryHiDPI}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="legendTryHiDPI">
+                  Försök att hämta teckenförklaring i 180dpi (Experimentell){" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="Lagerhanteraren kommer försöka hämta GetLegendGraphics i högre upplösning. 180dpi."
                   />
                 </label>
               </div>
@@ -1818,6 +2401,42 @@ class Menu extends Component {
                   />
                 </label>
               </div>
+              <div>
+                <input
+                  id="cqlFilterVisible"
+                  name="cqlFilterVisible"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.cqlFilterVisible}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="cqlFilterVisible">
+                  Visa filter med CQL{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad visas ett fält för CQL-filter. Inställningen är global och visas för alla lager när rutan är ikryssad."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="showLegendByDefault"
+                  name="showLegendByDefault"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.showLegendByDefault}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="showLegendByDefault">
+                  Visa teckenförklaring direkt{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad visas teckenförklaringen direkt i lagerdetaljvyn utan att användaren behöver klicka på knappen."
+                  />
+                </label>
+              </div>
               <div className="row">
                 <div className="col-sm-12">
                   <label htmlFor="instruction">Instruktion</label>
@@ -1833,9 +2452,168 @@ class Menu extends Component {
                 </div>
               </div>
               <div className="row">{this.renderAuthGrps()}</div>
+              <div className="separator">
+                Inställningar för flik med ritordning
+              </div>
+              <div>
+                <input
+                  id="enableSystemLayersSwitch"
+                  name="enableSystemLayersSwitch"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.enableSystemLayersSwitch}
+                />
+                &nbsp;
+                <label
+                  className="long-label"
+                  htmlFor="enableSystemLayersSwitch"
+                >
+                  Visa reglage för systemlager{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad visas ett reglage för att slå på och av visningen av systemlager i ritordningslistan."
+                  />
+                </label>
+              </div>
+              <div>
+                <input
+                  id="lockDrawOrderBaselayer"
+                  name="lockDrawOrderBaselayer"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.lockDrawOrderBaselayer}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="lockDrawOrderBaselayer">
+                  Lås ritordning för bakgrundskartor{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad är ritordningen för bakgrundskartor låst så att de alltid ligger längst ner. En lås-ikon visas på lagret."
+                  />
+                </label>
+              </div>
+              <div className="text-input-label">
+                Infotext Flik med ritordning{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Ange en text som ska visas i panelen för ritordning."
+                />
+                &nbsp;
+                <input
+                  id="drawOrderViewInfoText"
+                  name="drawOrderViewInfoText"
+                  type="text"
+                  onChange={this.handleInputChange}
+                  value={this.state.drawOrderViewInfoText}
+                />
+              </div>
+              <div className="separator">
+                Inställningar för grupp med snabbåtkomst
+              </div>
+              <div>
+                <input
+                  id="enableQuickAccessPresets"
+                  name="enableQuickAccessPresets"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.enableQuickAccessPresets}
+                />
+                &nbsp;
+                <label
+                  className="long-label"
+                  htmlFor="enableQuickAccessPresets"
+                >
+                  Ladda tema{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad kan användaren ladda fördefinierade teman till snabbåtkomst."
+                  />
+                </label>
+              </div>
+              <div className="text-input-label">
+                Infotext Ladda tema{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Ange en text som ska visas i panelen för att ladda tema."
+                />
+                &nbsp;
+                <input
+                  id="quickAccessTopicsInfoText"
+                  name="quickAccessTopicsInfoText"
+                  type="text"
+                  onChange={this.handleInputChange}
+                  value={this.state.quickAccessTopicsInfoText}
+                />
+              </div>
+              <div>
+                <input
+                  id="enableUserQuickAccessFavorites"
+                  name="enableUserQuickAccessFavorites"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.enableUserQuickAccessFavorites}
+                />
+                &nbsp;
+                <label
+                  className="long-label"
+                  htmlFor="enableUserQuickAccessFavorites"
+                >
+                  Mina favoriter{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="När rutan är ikryssad kan användaren spara snabbåtkomst till mina favoriter för att kunna ladda vid senare tillfälle."
+                  />
+                </label>
+              </div>
+              <div className="text-input-label">
+                Infotext Mina favoriter{" "}
+                <i
+                  className="fa fa-question-circle"
+                  data-toggle="tooltip"
+                  title="Ange en text som ska visas i panelen för mina favoriter."
+                />
+                &nbsp;
+                <input
+                  id="userQuickAccessFavoritesInfoText"
+                  name="userQuickAccessFavoritesInfoText"
+                  type="text"
+                  onChange={this.handleInputChange}
+                  value={this.state.userQuickAccessFavoritesInfoText}
+                />
+              </div>
               <div className="separator">Kartinställningar</div>
               {this.renderThemeMapCheckbox()}
               {this.renderThemeMapHeaderInput()}
+              <div className="separator">
+                Inställningar för varning vid zoombegränsning
+              </div>
+              <div>
+                <input
+                  id="minMaxZoomAlertOnToggleOnly"
+                  name="minMaxZoomAlertOnToggleOnly"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.minMaxZoomAlertOnToggleOnly}
+                />
+                &nbsp;
+                <label
+                  className="long-label"
+                  htmlFor="minMaxZoomAlertOnToggleOnly"
+                >
+                  Visa varningsruta endast när man tänder lager{" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="Som standard visas även varningsruta när lagret blir dolt p.g.a. zoombegränsningen (Min zoom och Max zoom)."
+                  />
+                </label>
+              </div>
               <div className="separator">Inställningar för bakgrundslager</div>
               <div>
                 <input
@@ -1874,6 +2652,93 @@ class Menu extends Component {
                 &nbsp;
                 <label htmlFor="enableOSM">OpenStreetMap</label>
               </div>
+              <div>
+                <input
+                  id="OSMVisibleAtStart"
+                  name="OSMVisibleAtStart"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.OSMVisibleAtStart}
+                />
+                &nbsp;
+                <label htmlFor="OSMVisibleAtStart">
+                  Ladda kartan med OpenStreetMap synligt vid start
+                </label>
+              </div>
+              <div>
+                <input
+                  id="enableOSMVector"
+                  name="enableOSMVector"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.enableOSMVector}
+                />
+                &nbsp;
+                <label className="long-label" htmlFor="enableOSMVector">
+                  OpenStreetMap (vektor tiles - high DPI)
+                </label>
+              </div>
+              <div>
+                <input
+                  id="OSMVectorVisibleAtStart"
+                  name="OSMVectorVisibleAtStart"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.OSMVectorVisibleAtStart}
+                />
+                &nbsp;
+                <label htmlFor="OSMVectorVisibleAtStart">
+                  Ladda kartan med OpenStreetMap (vektor) synligt vid start
+                </label>
+              </div>
+              <div>
+                <label htmlFor="osmVectorStyleUrl">
+                  URL till vektorstil (lämna tomt för att använda OpenFreeMap)
+                </label>
+                <br />
+                <input
+                  id="osmVectorStyleUrl"
+                  name="osmVectorStyleUrl"
+                  type="text"
+                  onChange={this.handleInputChange}
+                  value={this.state.osmVectorStyleUrl}
+                />
+              </div>
+              <div>
+                <label htmlFor="osmVectorRenderMode">
+                  Rendering av OpenStreetMap (vektor){" "}
+                  <i
+                    className="fa fa-question-circle"
+                    data-toggle="tooltip"
+                    title="'Vektor' ritar allt som vektorer och håller stilens ordning på lagren, vilket ger skarpast resultat men kan vara tyngre för detaljrika stilar. 'Hybrid' cachar polygoner och linjer som bilder per bricka, vilket kan prestera bättre men kan bli suddigt vid zoomanimationer."
+                  />
+                </label>
+                <br />
+                <select
+                  id="osmVectorRenderMode"
+                  name="osmVectorRenderMode"
+                  className="control-fixed-width"
+                  onChange={this.handleInputChange}
+                  value={this.state.osmVectorRenderMode}
+                >
+                  <option value="vector">Vektor</option>
+                  <option value="hybrid">Hybrid</option>
+                </select>
+              </div>
+              <div>
+                <input
+                  id="renderSpecialBackgroundsAtBottom"
+                  name="renderSpecialBackgroundsAtBottom"
+                  type="checkbox"
+                  onChange={this.handleInputChange}
+                  checked={this.state.renderSpecialBackgroundsAtBottom}
+                />
+                &nbsp;
+                <label htmlFor="renderSpecialBackgroundsAtBottom">
+                  Visa lagren "Vit", "Svart" och "OSM" (raster och vektor)
+                  längst ner i listan.
+                </label>
+              </div>
               <div className="separator">Justera lagerhanteraren</div>
               <div className="margined">
                 <ColorButtonBlue
@@ -1891,6 +2756,7 @@ class Menu extends Component {
                   onClick={(e) =>
                     this.createGroup(
                       "Ny grupp",
+                      false,
                       false,
                       false,
                       false,
@@ -1921,6 +2787,198 @@ class Menu extends Component {
             </fieldset>
           </article>
           {this.state.adList}
+        </div>
+      );
+    }
+
+    if (this.state.quickLayers) {
+      return (
+        <div>
+          <aside>
+            <input
+              placeholder="filtrera"
+              type="text"
+              onChange={(e) => this.filterQuickLayers(e)}
+            />
+            <ul className="config-layer-list">{this.renderQuickLayers()}</ul>
+          </aside>
+          <article>
+            <fieldset className="tree-view">
+              <legend>Hantera teman för snabbåtkomst</legend>
+              <div className="row">
+                <div className="col-sm-12">
+                  <label htmlFor="title">
+                    JSON-fil*{" "}
+                    <i
+                      className="fa fa-question-circle"
+                      data-toggle="tooltip"
+                      title="JSON-fil som innehåller lagerdefinitioner för temat."
+                    />
+                  </label>
+                  <input
+                    type="file"
+                    accept=".json"
+                    ref={this.fileInputRef}
+                    onChange={this.importJSON}
+                  />
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-sm-12">
+                  <label htmlFor="title">
+                    Titel*{" "}
+                    <i
+                      className="fa fa-question-circle"
+                      data-toggle="tooltip"
+                      title="Titel på temat visas i kartans lagerhanterare."
+                    />
+                  </label>
+                  <input type="text" name="title" ref={this.titleRef} />
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-sm-12">
+                  <label htmlFor="title">
+                    Ägare{" "}
+                    <i
+                      className="fa fa-question-circle"
+                      data-toggle="tooltip"
+                      title="Ägare av temat visas i kartans lagerhanterare."
+                    />
+                  </label>
+                  <input type="text" name="author" ref={this.authorRef} />
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-sm-12">
+                  <label htmlFor="title">
+                    Beskrivning{" "}
+                    <i
+                      className="fa fa-question-circle"
+                      data-toggle="tooltip"
+                      title="Beskrivning av temat visas i kartans lagerhanterare."
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    name="description"
+                    ref={this.descriptionRef}
+                  />
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-sm-12">
+                  <label htmlFor="title">
+                    Nyckelord{" "}
+                    <i
+                      className="fa fa-question-circle"
+                      data-toggle="tooltip"
+                      title="Nyckelord för temat visas i kartans lagerhanterare."
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    name="keywords"
+                    value={this.state.keywordInput}
+                    onKeyPress={(e) => {
+                      if (e.key === "Enter") {
+                        this.addKeyword();
+                      }
+                    }}
+                    onChange={this.handleKeywordChange}
+                  />
+                  <span onClick={this.addKeyword} className="btn btn-default">
+                    Lägg till
+                  </span>
+                </div>
+              </div>
+              <div className="row">
+                <div className="col-sm-12">
+                  <div className="keywords-container">
+                    {this.state.keywords.map((keyword, i) => (
+                      <Chip
+                        key={i}
+                        label={keyword}
+                        onDelete={() => this.removeKeyword(i)}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="row">
+                <div
+                  className="col-sm-12"
+                  style={{
+                    display: "flex",
+                    justifyContent: "flex-end",
+                    alignItems: "center",
+                  }}
+                >
+                  {this.state.importMessage ? (
+                    this.state.importStatus ? (
+                      <span>
+                        <CheckCircleOutline />
+                        &nbsp;
+                        <span
+                          style={{
+                            float: "right",
+                          }}
+                        >
+                          {this.state.importMessage}
+                        </span>
+                      </span>
+                    ) : (
+                      <span>
+                        <HighlightOffIcon />
+                        &nbsp;
+                        <span
+                          style={{
+                            float: "right",
+                          }}
+                        >
+                          {this.state.importMessage}
+                        </span>
+                      </span>
+                    )
+                  ) : null}
+                </div>
+              </div>
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                {this.state.mode === "edit" && (
+                  <>
+                    <ColorButtonRed
+                      variant="contained"
+                      className="btn"
+                      onClick={this.cancelInput}
+                      startIcon={<HighlightOffIcon />}
+                    >
+                      Avbryt
+                    </ColorButtonRed>
+                    &nbsp;
+                    <ColorButtonBlue
+                      variant="contained"
+                      className="btn"
+                      onClick={(e) => this.saveLayerEdits(e)}
+                      startIcon={<SaveIcon />}
+                    >
+                      Spara
+                    </ColorButtonBlue>
+                  </>
+                )}
+
+                {this.state.mode === "add" && (
+                  <ColorButtonGreen
+                    variant="contained"
+                    className="btn"
+                    onClick={this.addQuickLayer}
+                    startIcon={<AddIcon />}
+                  >
+                    Lägg till
+                  </ColorButtonGreen>
+                )}
+              </div>
+            </fieldset>
+          </article>
         </div>
       );
     }
@@ -2156,6 +3214,15 @@ class Menu extends Component {
               startIcon={<BuildIcon />}
             >
               Verktyg
+            </ColorButtonBlue>
+            &nbsp;
+            <ColorButtonBlue
+              variant="contained"
+              className="btn"
+              onClick={(e) => this.togglequickLayers()}
+              startIcon={<FolderIcon />}
+            >
+              Teman
             </ColorButtonBlue>
           </div>
           {this.renderArticleContent()}
