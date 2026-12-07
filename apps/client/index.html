@@ -23,18 +23,21 @@
     <title>Halmstadkartan</title>
   </head>
 
-  <body>
+  <!-- Halmstad: class="xmas" turns on the Christmas loading screen
+       (see halmstad.css). Remove the class to turn it off. -->
+  <body class="xmas">
     <script type="module" src="src/index.jsx"></script>
     <noscript> You need to enable JavaScript to run this app. </noscript>
     <div id="root">
       <div class="app-start">
         <span class="sr-only">Sidan laddas</span>
         <div class="hearts" aria-hidden="true">
-          <img class="heart" src="/heart.svg" alt="" />
-          <img class="heart" src="/heart.svg" alt="" />
-          <img class="heart" src="/heart.svg" alt="" />
+          <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
+          <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
+          <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
         </div>
         <div class="app-name">Halmstad&shy;kartan</div>
+        <div class="app-greeting">God jul!</div>
         <div class="app-version">version %VITE_APP_VERSION%-halmstad</div>
       </div>
     </div>
@@ -42,11 +45,12 @@
          replace it), kept visible for a minimum time. See halmstad.css. -->
     <div class="app-start halmstad-splash" aria-hidden="true">
       <div class="hearts">
-        <img class="heart" src="/heart.svg" alt="" />
-        <img class="heart" src="/heart.svg" alt="" />
-        <img class="heart" src="/heart.svg" alt="" />
+        <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
+        <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
+        <span class="bauble"><img class="heart" src="/heart.svg" alt="" /></span>
       </div>
       <div class="app-name">Halmstad&shy;kartan</div>
+      <div class="app-greeting">God jul!</div>
       <div class="app-version">version %VITE_APP_VERSION%-halmstad</div>
     </div>
   </body>
