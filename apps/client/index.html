@@ -38,5 +38,16 @@
         <div class="app-version">version %VITE_APP_VERSION%-halmstad</div>
       </div>
     </div>
+    <!-- Halmstad: copy of the loading screen outside #root (React doesn't
+         replace it), kept visible for a minimum time. See halmstad.css. -->
+    <div class="app-start halmstad-splash" aria-hidden="true">
+      <div class="hearts">
+        <img class="heart" src="/heart.svg" alt="" />
+        <img class="heart" src="/heart.svg" alt="" />
+        <img class="heart" src="/heart.svg" alt="" />
+      </div>
+      <div class="app-name">Halmstad&shy;kartan</div>
+      <div class="app-version">version %VITE_APP_VERSION%-halmstad</div>
+    </div>
   </body>
 </html>
