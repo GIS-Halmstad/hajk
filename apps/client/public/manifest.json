@@ -1,6 +1,6 @@
 {
-  "short_name": "Hajk",
-  "name": "Hajk webmap viewer",
+  "short_name": "Halmstadkartan",
+  "name": "Halmstadkartan – Halmstads kommun",
   "icons": [
     {
       "src": "favicon.ico",
@@ -20,6 +20,6 @@
   ],
   "start_url": ".",
   "display": "standalone",
-  "theme_color": "#000000",
+  "theme_color": "#035A95",
   "background_color": "#ffffff"
 }

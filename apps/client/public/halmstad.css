@@ -1,0 +1,70 @@
+/*
+ * Halmstad branding for the loading screen.
+ * Kept separate from upstream index.css to avoid merge conflicts.
+ * Colors from Halmstads kommun's graphic profile (Halmstadblå #035A95).
+ */
+
+.app-start {
+  background: #035a95;
+}
+
+.app-start .hearts {
+  display: flex;
+  gap: 6px;
+  height: 64px;
+  align-items: flex-end;
+}
+
+.app-start .heart {
+  height: 52px;
+  transform-origin: 50% 70%;
+  animation: halmstad-heart-pulse 1.2s ease-in-out infinite;
+}
+
+.app-start .heart:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.app-start .heart:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+@keyframes halmstad-heart-pulse {
+  0%,
+  60%,
+  100% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  30% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-start .heart {
+    animation: none;
+  }
+}
+
+.app-start .app-name {
+  font-size: 3.2rem;
+  font-weight: 700;
+  font-style: normal;
+  font-variant-caps: normal;
+  letter-spacing: 0.01em;
+  margin-top: 18px;
+}
+
+.app-start .app-version {
+  line-height: normal;
+  opacity: 0.85;
+  margin-top: 6px;
+}
+
+@media (max-width: 500px) {
+  .app-start .app-name {
+    font-size: 2.4rem;
+  }
+}

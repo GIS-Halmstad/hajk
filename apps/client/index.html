@@ -6,10 +6,10 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1"
     />
-    <meta name="theme-color" content="#000000" />
+    <meta name="theme-color" content="#035A95" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-touch-fullscreen" content="yes" />
-    <meta name="description" content="Hajk - open source webGIS" />
+    <meta name="description" content="Halmstads kommuns webbkarta" />
     <meta name="app-name" content="%VITE_APP_NAME%" />
     <meta name="%VITE_APP_NAME%-build-date" content="%VITE_APP_BUILD_DATE%" />
     <meta name="%VITE_APP_NAME%-git-hash" content="%VITE_APP_GIT_HASH%" />
@@ -19,7 +19,8 @@
     <link rel="manifest" href="/manifest.json" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" href="/icon192.png" />
     <link rel="stylesheet" type="text/css" href="/index.css" />
-    <title>Hajk - open source webGIS</title>
+    <link rel="stylesheet" type="text/css" href="/halmstad.css" />
+    <title>Halmstadkartan</title>
   </head>
 
   <body>
@@ -28,7 +29,11 @@
     <div id="root">
       <div class="app-start">
         <span class="sr-only">Sidan laddas</span>
-        <img class="compass" src="/compass.svg" alt="Hajks logga" />
+        <div class="hearts" aria-hidden="true">
+          <img class="heart" src="/heart.svg" alt="" />
+          <img class="heart" src="/heart.svg" alt="" />
+          <img class="heart" src="/heart.svg" alt="" />
+        </div>
         <div class="app-name">Halmstad&shy;kartan</div>
         <div class="app-version">version %VITE_APP_VERSION%-halmstad</div>
       </div>
